@@ -5094,46 +5094,119 @@ return (
             )}
 
             {isAdmin && (
-              <section className="bg-zinc-900 border border-emerald-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
-                <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Orders management</h3>
-                <p className="text-xs text-zinc-500">Paid orders. Update status to email the customer.</p>
+              <section className="bg-zinc-900 border border-emerald-500/25 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider flex items-center gap-2">
+                      <Package className="w-4 h-4 text-emerald-400" /> Orders management
+                    </h3>
+                    <p className="text-xs text-zinc-500 mt-1">
+                      All paid orders · change status to email the customer · add tracking when shipping
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-mono text-zinc-500 px-3 py-1 rounded-full border border-zinc-800 bg-zinc-950">
+                    {orders.length} order{orders.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+
                 {orders.length === 0 ? (
-                  <p className="text-xs text-zinc-600">No orders yet.</p>
+                  <p className="text-xs text-zinc-600 py-6 text-center border border-dashed border-zinc-800 rounded-xl">No orders yet. They appear here after Stripe checkout.</p>
                 ) : (
-                  <div className="space-y-3 max-h-96 overflow-y-auto">
-                    {orders.map((o) => (
-                      <div key={o.docId || o.id} className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-xs space-y-2">
-                        <div className="flex flex-wrap justify-between gap-2">
-                          <span className="font-bold text-white">{o.id || o.docId}</span>
-                          <span className="text-emerald-400 font-semibold uppercase">{o.status || 'paid'}</span>
+                  <div className="space-y-4 max-h-[36rem] overflow-y-auto pr-1">
+                    {orders.map((o) => {
+                      const items = Array.isArray(o.items) ? o.items : [];
+                      const status = (o.status || 'paid').toLowerCase();
+                      const statuses = ['paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+                      return (
+                        <div key={o.docId || o.id} className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4 space-y-3 text-xs">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-black text-white font-mono text-sm">{o.id || o.docId}</span>
+                                <button type="button" onClick={() => copyText(o.id || o.docId, 'Order ID copied')} className="text-[10px] text-cyan-400 font-semibold">Copy</button>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                  status === 'delivered' ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10' :
+                                  status === 'shipped' ? 'border-sky-500/40 text-sky-300 bg-sky-500/10' :
+                                  status === 'processing' ? 'border-amber-500/40 text-amber-200 bg-amber-500/10' :
+                                  status === 'refunded' || status === 'cancelled' ? 'border-rose-500/40 text-rose-300 bg-rose-500/10' :
+                                  'border-zinc-600 text-zinc-300'
+                                }`}>{status}</span>
+                              </div>
+                              <p className="text-zinc-300 break-all">{o.customerName || 'Customer'} · {o.customerEmail}</p>
+                              <p className="text-zinc-500">{o.date || (o.createdAt ? new Date(o.createdAt).toLocaleString('en-GB') : '—')} · £{Number(o.total || 0).toFixed(2)}
+                                {o.discountCode ? ` · code ${o.discountCode}` : ''}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid sm:grid-cols-2 gap-2 text-[11px]">
+                            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-2.5">
+                              <p className="text-[10px] font-bold uppercase text-zinc-500 mb-1">Ship to</p>
+                              <p className="text-zinc-300 whitespace-pre-wrap break-words">{o.shippingAddress || o.shipping?.line1 || 'Address from Stripe checkout'}</p>
+                            </div>
+                            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-2.5">
+                              <p className="text-[10px] font-bold uppercase text-zinc-500 mb-1">Payment</p>
+                              <p className="text-zinc-300">{o.paymentMethod || 'Card'} · {o.sessionId ? `Session ${String(o.sessionId).slice(0, 18)}…` : '—'}</p>
+                              {o.userId && <p className="text-zinc-500 mt-1 font-mono text-[10px]">uid {o.userId}</p>}
+                            </div>
+                          </div>
+
+                          {items.length > 0 && (
+                            <div className="rounded-xl border border-zinc-800 overflow-hidden">
+                              <p className="text-[10px] font-bold uppercase text-zinc-500 px-2.5 py-1.5 bg-zinc-900/80 border-b border-zinc-800">Items ({items.length})</p>
+                              <ul className="divide-y divide-zinc-800/80">
+                                {items.map((it, ii) => (
+                                  <li key={ii} className="px-2.5 py-2 flex justify-between gap-2 text-zinc-300">
+                                    <span className="min-w-0">
+                                      <span className="text-white font-semibold">{it.name}</span>
+                                      {(it.selectedColor || it.selectedType?.label) && (
+                                        <span className="text-zinc-500"> · {[it.selectedColor, it.selectedType?.label].filter(Boolean).join(' · ')}</span>
+                                      )}
+                                    </span>
+                                    <span className="shrink-0 text-zinc-400">×{it.qty || 1} · £{Number(it.price || 0).toFixed(2)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          <div>
+                            <label className="text-[10px] font-bold uppercase text-zinc-500">Tracking number</label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Royal Mail / courier ref"
+                              defaultValue={o.tracking || ''}
+                              id={`track-${o.docId || o.id}`}
+                              className="mt-1 w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-[11px] text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <p className="text-[10px] font-bold uppercase text-zinc-500 mb-1.5">Set status (emails customer)</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {statuses.map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() => {
+                                    const el = document.getElementById(`track-${o.docId || o.id}`);
+                                    const tr = el ? el.value : '';
+                                    updateOrderStatus(o, st, tr);
+                                  }}
+                                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold capitalize ${
+                                    status === st
+                                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                                      : 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                                  }`}
+                                >
+                                  {st}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
-                        <p className="text-zinc-400">{o.customerEmail} · £{Number(o.total || 0).toFixed(2)} · {o.date}</p>
-                        <p className="text-zinc-500 truncate">{o.shippingAddress}</p>
-                        <input
-                          type="text"
-                          placeholder="Tracking no. (optional)"
-                          defaultValue={o.tracking || ''}
-                          id={`track-${o.docId || o.id}`}
-                          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] text-white"
-                        />
-                        <div className="flex flex-wrap gap-1">
-                          {['paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'].map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => {
-                                const el = document.getElementById(`track-${o.docId || o.id}`);
-                                const tr = el ? el.value : '';
-                                updateOrderStatus(o, st, tr);
-                              }}
-                              className="px-2 py-1 rounded-lg border border-zinc-700 text-[10px] font-bold text-zinc-300 hover:bg-zinc-800 capitalize"
-                            >
-                              {st}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -5338,145 +5411,7 @@ return (
             )}
 
             {/* ORDERS — FULL ADMIN ONLY */}
-            {isFullAdmin && (
-              <section className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 sm:p-8 space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider flex items-center gap-2">
-                    <PackageCheck className="w-4 h-4" /> Comprehensive Customer Orders Management
-                  </h3>
-                  <span className="px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400 font-mono text-xs">
-                    Total Orders Logged: <strong>{orders.length}</strong>
-                  </span>
-                </div>
-
-                {orders.length === 0 ? (
-                  <p className="text-xs text-zinc-500 font-mono">No customer orders recorded yet.</p>
-                ) : (
-                  <div className="space-y-6">
-                    {orders.map((o) => (
-                      <div key={o.id} className="bg-zinc-950 border border-zinc-800 p-6 rounded-2xl space-y-5 text-xs">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-zinc-800 pb-4">
-                          <div>
-                            <span className="text-[10px] text-zinc-500 font-mono uppercase font-bold block mb-1">Order Ref & Client</span>
-                            <span className="font-mono font-black text-white text-sm block">{o.id}</span>
-                            <span className="text-zinc-300 block font-medium mt-0.5">{o.customerName || 'Customer'}</span>
-                            <span className="text-zinc-500 block font-mono text-[11px]">{o.customerEmail}</span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-zinc-500 font-mono uppercase font-bold block mb-1">Shipping & Metadata</span>
-                            <div className="space-y-1 text-zinc-300 font-mono">
-                              <span className="flex items-start gap-1.5">
-                                <MapPin className="w-3.5 h-3.5 text-zinc-100 shrink-0 mt-0.5" />
-                                <span>
-                                  {o.shipping ? (
-                                    <>
-                                      {o.shipping.fullName}
-                                      <br />
-                                      {o.shipping.line1}
-                                      {o.shipping.line2 && (
-                                        <>
-                                          <br />
-                                          {o.shipping.line2}
-                                        </>
-                                      )}
-                                      <br />
-                                      {o.shipping.city} {o.shipping.postcode}
-                                      <br />
-                                      {o.shipping.country}
-                                      {o.shipping.phone && (
-                                        <>
-                                          <br />
-                                          Tel: {o.shipping.phone}
-                                        </>
-                                      )}
-                                    </>
-                                  ) : (
-                                    o.shippingAddress || 'Address on file'
-                                  )}
-                                </span>
-                              </span>
-                              <span className="flex items-center gap-1.5">
-                                <Calendar className="w-3.5 h-3.5 text-zinc-100 shrink-0" /> Placed: {o.date || 'Today'}
-                              </span>
-                              <span className="flex items-center gap-1.5">
-                                <CreditCard className="w-3.5 h-3.5 text-zinc-100 shrink-0" /> Gateway: {o.paymentMethod || 'Stripe'}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex flex-col justify-between items-start md:items-end">
-                            <span className="text-[10px] text-zinc-500 font-mono uppercase font-bold block mb-1">Order Status Control</span>
-                            <select
-                              value={o.status || 'Processing'}
-                              onChange={(e) => handleUpdateOrderStatus(o, e.target.value)}
-                              className={`px-4 py-2 rounded-xl text-xs font-bold outline-none border cursor-pointer ${
-                                o.status === 'Delivered'
-                                  ? 'bg-emerald-950/80 border-emerald-500 text-emerald-300'
-                                  : o.status === 'Shipped'
-                                    ? 'bg-cyan-950/80 border-cyan-500 text-zinc-200'
-                                    : o.status === 'Canceled'
-                                      ? 'bg-rose-950/80 border-rose-500 text-rose-300'
-                                      : 'bg-amber-950/80 border-amber-500 text-amber-300'
-                              }`}
-                            >
-                              <option value="Processing">🟡 Processing</option>
-                              <option value="Shipped">🔵 Shipped</option>
-                              <option value="Delivered">🟢 Delivered</option>
-                              <option value="Canceled">🔴 Canceled</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <span className="text-[10px] font-mono text-zinc-100 uppercase font-bold flex items-center gap-1.5">
-                            <Package className="w-3.5 h-3.5" /> Order Manifest ({Array.isArray(o.items) ? o.items.length : 0} items)
-                          </span>
-                          <div className="bg-zinc-900/80 rounded-xl border border-zinc-800 divide-y divide-slate-800/80 overflow-hidden">
-                            {Array.isArray(o.items) &&
-                              o.items.map((item, idx) => (
-                                <div key={idx} className="p-3 flex items-center justify-between gap-4">
-                                  <div className="flex items-center gap-3">
-                                    {item.image && <img src={item.image} alt={item.name} className="w-10 h-10 rounded-lg object-cover bg-zinc-950 border border-zinc-800 shrink-0" />}
-                                    <div>
-                                      <span className="font-bold text-zinc-100 block">{item.name}</span>
-                                      <div className="flex items-center gap-2 text-[10px] text-zinc-400 font-mono mt-0.5">
-                                        <span>Category: {item.category || 'Hardware'}</span>
-                                        <span>•</span>
-                                        <span className="text-zinc-200 font-semibold">Finish: {item.selectedColor || 'Standard'}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <div className="text-right font-mono">
-                                    <span className="text-xs text-zinc-300 font-bold block">
-                                      £{(item.price || 0).toFixed(2)} × {item.qty || 1}
-                                    </span>
-                                    <span className="text-[10px] text-zinc-100 font-semibold">Subtotal: £{((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
-                                  </div>
-                                </div>
-                              ))}
-                          </div>
-                        </div>
-
-                        <div className="flex justify-between items-center pt-2 border-t border-zinc-800/80 font-mono text-xs">
-                          <div className="text-zinc-400 space-x-3">
-                            <span>
-                              Subtotal: <strong>£{(o.subtotal || o.total || 0).toFixed(2)}</strong>
-                            </span>
-                            {o.discountAmount > 0 && (
-                              <span className="text-emerald-400">
-                                Discount: <strong>-£{o.discountAmount.toFixed(2)}</strong>
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-zinc-200">
-                            Paid Total: <strong className="text-zinc-100 text-sm font-black">£{Number(o.total || 0).toFixed(2)}</strong>
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
+            
           </div>
         )}
 
