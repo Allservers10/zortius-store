@@ -22,7 +22,7 @@ import {
   browserSessionPersistence
 } from 'firebase/auth';
 import {
-  getFirestore, doc, setDoc, collection, addDoc, updateDoc,
+  getFirestore, doc, setDoc, collection, addDoc, updateDoc, getDoc,
   deleteDoc, onSnapshot, query, where
 } from 'firebase/firestore';
 // =========================================================================
@@ -2009,21 +2009,31 @@ export default function App() {
 
   const applyStockReduction = async (lineItems) => {
     if (!db || !Array.isArray(lineItems)) return;
+    const byId = {};
     for (const line of lineItems) {
       const pid = line.id || line.productId;
-      const qty = Math.max(1, Number(line.qty) || 1);
       if (!pid) continue;
-      const p = products.find((x) => x.id === pid);
-      if (!p) continue;
-      if (p.stock === '' || p.stock == null) continue; // unlimited
-      const current = parseInt(p.stock, 10);
-      if (!Number.isFinite(current)) continue;
-      const next = Math.max(0, current - qty);
+      byId[pid] = (byId[pid] || 0) + Math.max(1, Number(line.qty) || 1);
+    }
+    for (const pid of Object.keys(byId)) {
+      const qty = byId[pid];
       try {
-        await updateDoc(doc(db, 'artifacts', appId, 'products', pid), {
+        const pref = doc(db, 'artifacts', appId, 'products', pid);
+        const snap = await getDoc(pref);
+        if (!snap.exists()) {
+          console.warn('Stock: product missing', pid);
+          continue;
+        }
+        const data = snap.data() || {};
+        if (data.stock === '' || data.stock == null) continue;
+        const current = Number(data.stock);
+        if (!Number.isFinite(current)) continue;
+        const next = Math.max(0, Math.floor(current - qty));
+        await updateDoc(pref, {
           stock: next,
-          ...(next <= 0 ? { soldOut: true } : {})
+          soldOut: next <= 0
         });
+        console.log('Stock updated', pid, current, '->', next);
       } catch (err) {
         console.error('Stock update failed', pid, err);
       }
@@ -3760,6 +3770,24 @@ export default function App() {
       const rawId = sessionId || pending.sessionId || pending.id || ('ord_' + Date.now());
       const orderDocId = String(rawId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || ('ord_' + Date.now());
 
+      // Instant confirmation UI (don't wait on email / stock)
+      const successPayload = {
+        ...pending,
+        id: pending.id || orderDocId,
+        docId: orderDocId,
+        status: 'paid'
+      };
+      if (!cancelled) {
+        setCart([]);
+        setAppliedDiscount(null);
+        setAppliedCode('');
+        setOrderSuccess(successPayload);
+        setActiveTab('order-success');
+        window.history.replaceState({}, '', '/order-success');
+        showNotification('Payment successful — order confirmed!');
+      }
+
+      // Background: save order, stock, email (must not block the green tick)
       try {
         await setDoc(
           doc(db, 'artifacts', appId, 'orders', orderDocId),
@@ -3776,32 +3804,19 @@ export default function App() {
           { merge: true }
         );
 
-        // Reduce stock / auto sold-out after successful payment
+        clearPending();
+        try {
+          if (sessionId) sessionStorage.setItem('zortius_paid_done_' + sessionId, '1');
+        } catch (_) {}
+
+        // Stock MUST run with getDoc (not local products cache)
         try {
           await applyStockReduction(pending.items || []);
         } catch (stockErr) {
           console.error('Stock reduction error', stockErr);
         }
 
-        try {
-          await sendActualEmail(
-            EMAIL_ORDER,
-            pending.customerEmail,
-            pending.customerName || String(pending.customerEmail).split('@')[0],
-            pending.id || orderDocId,
-            'PAID',
-            'Thanks for your order.\n\nOrder: ' + (pending.id || orderDocId) + '\nTotal: £' + Number(pending.total || 0).toFixed(2) + '\nStatus: Paid\n\nShip to:\n' + (pending.shippingAddress || '') + '\n\nOrder History: https://zortius.com/account/orders\n\n— Zortius\n' + SUPPORT_EMAIL
-          );
-        } catch (mailErr) {
-          console.warn('order email', mailErr);
-        }
-
-        setCart([]);
-        clearPending();
-        try {
-          if (sessionId) sessionStorage.setItem('zortius_paid_done_' + sessionId, '1');
-        } catch (_) {}
-        // Consume promo use count
+        // Promo use (non-blocking)
         try {
           const codeUsed = (pending.discountCode || '').toUpperCase();
           if (codeUsed && db) {
@@ -3811,26 +3826,24 @@ export default function App() {
             await setDoc(dref, { usedCount, lastUsedAt: new Date().toISOString(), lastUsedBy: pending.customerEmail || '' }, { merge: true });
           }
         } catch (_) {}
-        setAppliedDiscount(null);
-        setAppliedCode('');
 
-        if (!cancelled) {
-          const successPayload = {
-            ...pending,
-            id: pending.id || orderDocId,
-            docId: orderDocId,
-            status: 'paid'
-          };
-          setOrderSuccess(successPayload);
-          showNotification('Payment successful!');
-          setActiveTab('order-success');
-          window.history.replaceState({}, '', '/order-success');
+        // Email last — never blocks the confirmation screen
+        try {
+          await sendActualEmail(
+            EMAIL_ORDER,
+            pending.customerEmail,
+            pending.customerName || String(pending.customerEmail).split('@')[0],
+            pending.id || orderDocId,
+            'PAID',
+            'Thanks for your order.\n\nOrder: ' + (pending.id || orderDocId) + '\nTotal: £' + Number(pending.total || 0).toFixed(2) + '\nStatus: Paid\n\nShip to:\n' + (pending.shippingAddress || '') + '\n\nOrder History: https://www.zortius.com/account/orders\n\n— Zortius\n' + SUPPORT_EMAIL
+          );
+        } catch (mailErr) {
+          console.warn('order email', mailErr);
         }
       } catch (err) {
         console.error('save order', err);
         if (!cancelled) {
           showNotification('Payment OK but order save failed. Contact support with your email.', 'error');
-          setActiveTab('orders');
         }
       }
     })();
@@ -7180,12 +7193,14 @@ return (
 
         {activeTab === 'order-success' && orderSuccess && (
           <div className="max-w-lg mx-auto py-12 sm:py-16 text-center space-y-8">
-            <div className="mx-auto w-24 h-24 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center animate-pulse">
+            <div className="mx-auto w-24 h-24 rounded-full bg-emerald-500/20 border-2 border-emerald-400/50 flex items-center justify-center shadow-[0_0_40px_rgba(52,211,153,0.25)]">
               <CheckCircle className="w-14 h-14 text-emerald-400" strokeWidth={2.5} />
             </div>
             <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">Payment successful</p>
               <h1 className="text-3xl sm:text-4xl font-semibold text-white tracking-tight">Order confirmed</h1>
-              <p className="text-sm text-zinc-400">Thank you — payment received. A confirmation email is on its way.</p>
+              <p className="text-sm text-zinc-400">Your payment went through. We&apos;re preparing your order now.</p>
+              <p className="text-xs text-zinc-500">Confirmation email to {orderSuccess.customerEmail || 'your email'} · usually within a few minutes (check spam).</p>
             </div>
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-left space-y-3 text-sm">
               <div className="flex justify-between gap-3">
