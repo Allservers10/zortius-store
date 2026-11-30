@@ -138,6 +138,11 @@ export default function App() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [shopSort, setShopSort] = useState('featured'); // featured | price-asc | price-desc | name
+  const [recentlyViewed, setRecentlyViewed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('zortius_recent') || '[]'); } catch { return []; }
+  });
+  const [showBackTop, setShowBackTop] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
 
@@ -723,6 +728,27 @@ export default function App() {
     return 'notfound';
   };
 
+  const copyText = async (text, label = 'Copied') => {
+    try {
+      await navigator.clipboard.writeText(String(text || ''));
+      showNotification(label);
+    } catch {
+      showNotification('Could not copy', 'error');
+    }
+  };
+
+  const shareProduct = async (product) => {
+    if (!product) return;
+    const url = `${window.location.origin}/shop/${product.slug || product.id}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product.name, text: product.name + ' — Zortius', url });
+      } else {
+        await copyText(url, 'Product link copied');
+      }
+    } catch (_) {}
+  };
+
   const navigateTo = (tab, path) => {
     setActiveTab(tab);
     // Only clear product when leaving product detail (not when opening one)
@@ -733,6 +759,25 @@ export default function App() {
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    const onScroll = () => setShowBackTop(window.scrollY > 480);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Escape closes overlays
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setMobileMenuOpen(false);
+      setAiDrawerOpen(false);
+      setProfileModalOpen(false);
+      setContactModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -1929,6 +1974,13 @@ export default function App() {
       showNotification('This product is not available.', 'error');
       navigateTo('shop', '/shop');
       return;
+    }
+    if (product?.id) {
+      setRecentlyViewed((prev) => {
+        const next = [{ id: product.id, name: product.name, image: product.image }, ...prev.filter((x) => x.id !== product.id)].slice(0, 8);
+        try { localStorage.setItem('zortius_recent', JSON.stringify(next)); } catch (_) {}
+        return next;
+      });
     }
     setSelectedProduct(product);
     setProductGalleryIndex(0);
@@ -3590,19 +3642,27 @@ export default function App() {
     showNotification(`Order #${orderCode} status updated to '${newStatus}' & email dispatched.`);
   };
 
-  const filteredProducts = products.filter((product) => {
-    const av = getProductAvailability(product);
-    // Scheduled / closed pre-orders stay off the shop grid until open time
-    if (product.isPreorder && av.showInShop === false) return false;
-    const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
-    const searchLower = searchQuery.toLowerCase();
-    const matchesSearch =
-      product.name.toLowerCase().includes(searchLower) ||
-      (product.description || '').toLowerCase().includes(searchLower) ||
-      (product.category || '').toLowerCase().includes(searchLower) ||
-      (product.specs && product.specs.some((s) => s.toLowerCase().includes(searchLower)));
-    return matchesCategory && matchesSearch;
-  });
+  const filteredProducts = products
+    .filter((product) => {
+      const av = getProductAvailability(product);
+      // Scheduled / closed pre-orders stay off the shop grid until open time
+      if (product.isPreorder && av.showInShop === false) return false;
+      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+      const searchLower = searchQuery.toLowerCase();
+      const matchesSearch =
+        product.name.toLowerCase().includes(searchLower) ||
+        (product.description || '').toLowerCase().includes(searchLower) ||
+        (product.category || '').toLowerCase().includes(searchLower) ||
+        (product.specs && product.specs.some((s) => s.toLowerCase().includes(searchLower)));
+      return matchesCategory && matchesSearch;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (shopSort === 'price-asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+      if (shopSort === 'price-desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+      if (shopSort === 'name') return (a.name || '').localeCompare(b.name || '');
+      return 0;
+    });
 
   const cartItemCount = cart.reduce((acc, item) => acc + (item.qty || 1), 0);
 
@@ -3822,6 +3882,7 @@ export default function App() {
 
 return (
     <div className="min-h-[100dvh] max-w-[100vw] overflow-x-clip bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-sky-400 selection:text-zinc-950">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:text-zinc-950 focus:px-3 focus:py-2 focus:rounded-lg text-sm font-bold">Skip to content</a>
       {/* Toast */}
       {notification && (
         <div
@@ -4135,6 +4196,16 @@ return (
       
       {/* Mobile quick actions */}
       {/* Floating AI support — bottom right */}
+      {showBackTop && !aiDrawerOpen && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="fixed bottom-24 right-5 z-40 w-11 h-11 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 shadow-lg hover:border-cyan-500/40 text-xs font-bold"
+          aria-label="Back to top"
+        >
+          ↑
+        </button>
+      )}
       {!aiDrawerOpen && (
       <button
         type="button"
@@ -4244,7 +4315,7 @@ return (
       )}
 
       {/* MAIN */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* ADMIN */}
         {isAdmin && activeTab === 'admin' && (
           <div className="space-y-10">
@@ -6105,7 +6176,39 @@ return (
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
                 />
               </div>
+              <select
+                value={shopSort}
+                onChange={(e) => setShopSort(e.target.value)}
+                className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500"
+                aria-label="Sort products"
+              >
+                <option value="featured">Sort: Featured</option>
+                <option value="price-asc">Price: Low → High</option>
+                <option value="price-desc">Price: High → Low</option>
+                <option value="name">Name A–Z</option>
+              </select>
             </div>
+            <p className="text-[11px] text-zinc-500">{filteredProducts.length} item{filteredProducts.length === 1 ? '' : 's'}</p>
+
+            {recentlyViewed.length > 0 && !searchQuery && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Recently viewed</p>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {recentlyViewed.map((r) => {
+                    const p = products.find((x) => x.id === r.id);
+                    if (!p) return null;
+                    return (
+                      <button key={r.id} type="button" onClick={() => openProduct(p)} className="shrink-0 w-28 text-left rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden hover:border-zinc-600">
+                        <div className="aspect-video bg-zinc-950">
+                          {r.image ? <img src={r.image} alt="" className="w-full h-full object-cover opacity-90" /> : null}
+                        </div>
+                        <p className="p-2 text-[10px] text-zinc-300 line-clamp-2">{r.name}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {filteredProducts.length === 0 && (
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-10 text-center space-y-3">
@@ -6138,16 +6241,26 @@ return (
                       </span>
                       {(() => {
                         const av = getProductAvailability(product);
-                        if (!av.badge) return null;
-                        const color =
+                        const st = getAvailableStock(product);
+                        let label = av.badge;
+                        let color =
                           av.mode === 'preorder_open' ? 'bg-emerald-500/90 text-white' :
                           av.mode === 'preorder_scheduled' ? 'bg-sky-500/90 text-white' :
                           av.mode === 'preorder_closed' ? 'bg-zinc-600 text-zinc-200' :
                           av.mode === 'retail_open' ? 'bg-white text-zinc-950' :
+                          av.mode === 'sold_out' ? 'bg-rose-500/90 text-white' :
                           'bg-zinc-800 text-zinc-300';
+                        if (av.mode === 'sold_out' || st === 0) {
+                          label = 'Sold out';
+                          color = 'bg-rose-500/90 text-white';
+                        } else if (st !== null && st <= 3) {
+                          label = `Only ${st} left`;
+                          color = 'bg-amber-400 text-zinc-950';
+                        }
+                        if (!label) return null;
                         return (
                           <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-bold ${color}`}>
-                            {av.badge}
+                            {label}
                           </span>
                         );
                       })()}
@@ -6360,6 +6473,12 @@ return (
                           )}
                           <button type="button" onClick={() => addToCart(selectedProduct)} disabled={st !== null && inBasket >= st} className="px-8 py-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
                             <ShoppingCart className="w-5 h-5" /> {getAvailableStock(selectedProduct) !== null && cartQtyForProduct(selectedProduct.id) >= getAvailableStock(selectedProduct) ? 'Max in basket' : 'Add to Basket'}
+                          </button>
+                          <button type="button" onClick={() => shareProduct(selectedProduct)} className="px-5 py-3.5 rounded-full border border-zinc-700 text-zinc-200 text-sm font-semibold hover:border-cyan-500/40">
+                            Share
+                          </button>
+                          <button type="button" onClick={() => copyText(`${window.location.origin}/shop/${selectedProduct.slug || selectedProduct.id}`, 'Link copied')} className="px-5 py-3.5 rounded-full border border-zinc-800 text-zinc-400 text-sm hover:text-zinc-200">
+                            Copy link
                           </button>
                           </>
                         );
@@ -7144,6 +7263,7 @@ return (
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-base font-black text-white font-mono">{renderSafe(order.id)}</span>
+                          <button type="button" onClick={() => copyText(order.id || order.docId, 'Order ID copied')} className="text-[10px] text-cyan-400 hover:text-cyan-300 font-semibold">Copy ID</button>
                           <span
                             className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${
                               order.status === 'Delivered'
