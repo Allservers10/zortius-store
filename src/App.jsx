@@ -58,16 +58,16 @@ const COMPANY_POSTAL = 'Zortius, United Kingdom'; // replace with full postal ad
 const COMPANY_LEGAL_NAME = 'Zortius';
 // Edit these to your real profiles
 const SOCIALS = [
-  { id: 'instagram', label: 'Instagram', handle: '@zortius', url: 'https://www.instagram.com/zortius' },
-  { id: 'youtube', label: 'YouTube', handle: 'Zortius', url: 'https://www.youtube.com/@zortius' },
-  { id: 'x', label: 'X', handle: '@zortius', url: 'https://x.com/zortius' },
-  { id: 'tiktok', label: 'TikTok', handle: '@zortius', url: 'https://www.tiktok.com/@zortius' },
-  { id: 'linkedin', label: 'LinkedIn', handle: 'Zortius', url: 'https://www.linkedin.com/company/zortius' },
-  { id: 'discord', label: 'Discord', handle: 'Community', url: 'https://discord.gg/zortius' }
+  { id: 'instagram', label: 'Instagram', handle: '@zortius', url: 'https://www.instagram.com/zortiusofficial' },
+  { id: 'youtube', label: 'YouTube', handle: 'Zortius', url: 'https://www.youtube.com/@zortiusofficial' },
+  { id: 'x', label: 'X', handle: '@zortius', url: 'https://x.com/zortiusofficial' },
+  { id: 'tiktok', label: 'TikTok', handle: '@zortius', url: 'https://www.tiktok.com/@zortiusofficial' },
+  { id: 'linkedin', label: 'LinkedIn', handle: 'Zortius', url: 'https://www.linkedin.com/' },
+  { id: 'discord', label: 'Discord', handle: 'Community', url: 'https://discord.gg/' }
 ];
-const INSTAGRAM_URL = SOCIALS.find((s) => s.id === 'instagram')?.url || 'https://www.instagram.com/zortius';
-const INSTAGRAM_HANDLE = SOCIALS.find((s) => s.id === 'instagram')?.handle || '@zortius';
-const YOUTUBE_URL = SOCIALS.find((s) => s.id === 'youtube')?.url || 'https://www.youtube.com/@zortius';
+const INSTAGRAM_URL = SOCIALS.find((s) => s.id === 'instagram')?.url || 'https://www.instagram.com/zortiusofficial';
+const INSTAGRAM_HANDLE = SOCIALS.find((s) => s.id === 'instagram')?.handle || '@zortiusofficial';
+const YOUTUBE_URL = SOCIALS.find((s) => s.id === 'youtube')?.url || 'https://www.youtube.com/@zortiusofficial';
 
 const renderSafe = (val, fallback = '') => {
   if (val === null || val === undefined) return fallback;
