@@ -1226,7 +1226,62 @@ export default function App() {
             order.customerName || em.split('@')[0],
             order.id || order.docId,
             String(nextStatus).toUpperCase(),
-            `Order update\n\nOrder: ${order.id || order.docId}\nStatus: ${nextStatus}${trackLine}\n\nOrder History: https://zortius.com/account/orders\n\n— Zortius\n${SUPPORT_EMAIL}`
+            (() => {
+              const st = String(nextStatus || '').toLowerCase();
+              if (st === 'processing') {
+                return `We're preparing your order.
+
+Order: ${order.id || order.docId}
+Status: Processing${trackLine}
+
+We'll email again when it ships.
+
+https://www.zortius.com/account/orders
+
+— Zortius
+${SUPPORT_EMAIL}`;
+              }
+              if (st === 'shipped') {
+                return `Your order is on its way.
+
+Order: ${order.id || order.docId}
+Status: Shipped${trackLine}
+
+Track: https://www.zortius.com/account/orders
+
+— Zortius
+${SUPPORT_EMAIL}`;
+              }
+              if (st === 'delivered') {
+                return `Your order was marked delivered.
+
+Order: ${order.id || order.docId}
+Status: Delivered${trackLine}
+
+Thank you for buying from Zortius.
+https://www.zortius.com/account/orders
+
+— Zortius
+${SUPPORT_EMAIL}`;
+              }
+              if (st === 'refunded' || st === 'cancelled') {
+                return `Order ${order.id || order.docId} is now ${nextStatus}.${trackLine}
+
+Questions: ${SUPPORT_EMAIL}
+https://www.zortius.com/account/orders
+
+— Zortius`;
+              }
+              return `Order update
+
+Order: ${order.id || order.docId}
+Status: ${nextStatus}${trackLine}
+
+Order History: https://www.zortius.com/account/orders
+
+— Zortius
+${SUPPORT_EMAIL}`;
+            })()
           );
         } catch (_) {}
       }
@@ -2363,7 +2418,8 @@ export default function App() {
                 price: i.price,
                 qty: i.qty,
                 selectedColor: i.selectedColor,
-                selectedType: i.selectedType || null
+                selectedType: i.selectedType || null,
+                stockAtAdd: i.stock
               })),
               subtotal,
               discountAmount: calculateDiscount(),
@@ -4396,7 +4452,18 @@ return (
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-zinc-500">OFF hides that area for everyone until you turn it back on.</p>
+              <p className="text-[10px] text-zinc-500">OFF hides that area for everyone until you turn it back on.
+              <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 space-y-2">
+                <p className="text-xs font-black uppercase tracking-wider text-sky-300">Pre-live checklist</p>
+                <ul className="text-[11px] text-zinc-400 space-y-1 list-disc list-inside">
+                  <li>Firestore rules published (likes, stock, forum)</li>
+                  <li>Test order: pay → confirmation → stock drops</li>
+                  <li>Order + login emails reach inbox (not only spam)</li>
+                  <li>Stripe live keys + live webhook when going live</li>
+                  <li>Real product photos and honest shipping times</li>
+                  <li>Stripe account must be 18+ (parent if needed)</li>
+                </ul>
+              </div></p>
             </section>
 
             {/* Applications Studio */}
@@ -7201,6 +7268,15 @@ return (
               <h1 className="text-3xl sm:text-4xl font-semibold text-white tracking-tight">Order confirmed</h1>
               <p className="text-sm text-zinc-400">Your payment went through. We&apos;re preparing your order now.</p>
               <p className="text-xs text-zinc-500">Confirmation email to {orderSuccess.customerEmail || 'your email'} · usually within a few minutes (check spam).</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-left text-xs text-zinc-300 space-y-2">
+              <p className="font-bold text-emerald-300">What happens next</p>
+              <ol className="list-decimal list-inside space-y-1 text-zinc-400">
+                <li>We receive your payment (already done)</li>
+                <li>We pack and dispatch your order</li>
+                <li>You get email updates (processing → shipped)</li>
+                <li>Track anytime under Order History</li>
+              </ol>
             </div>
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-left space-y-3 text-sm">
               <div className="flex justify-between gap-3">
