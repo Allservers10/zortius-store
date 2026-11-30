@@ -116,6 +116,11 @@ export default async function handler(req, res) {
         shippingAddress: (shippingAddress || '').slice(0, 500),
         shippingJson: shipping ? JSON.stringify(shipping).slice(0, 500) : '',
         ukShippingGbp: String(ship || 0),
+        stockLines: JSON.stringify(
+          items
+            .filter((i) => i && i.id)
+            .map((i) => ({ id: String(i.id), qty: Math.min(99, Math.max(1, Number(i.qty) || 1)) }))
+        ).slice(0, 450),
       },
       locale: 'en-GB',
     });

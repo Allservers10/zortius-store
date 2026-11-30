@@ -1955,6 +1955,29 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const applyStockReduction = async (lineItems) => {
+    if (!db || !Array.isArray(lineItems)) return;
+    for (const line of lineItems) {
+      const pid = line.id || line.productId;
+      const qty = Math.max(1, Number(line.qty) || 1);
+      if (!pid) continue;
+      const p = products.find((x) => x.id === pid);
+      if (!p) continue;
+      if (p.stock === '' || p.stock == null) continue; // unlimited
+      const current = parseInt(p.stock, 10);
+      if (!Number.isFinite(current)) continue;
+      const next = Math.max(0, current - qty);
+      try {
+        await updateDoc(doc(db, 'artifacts', appId, 'products', pid), {
+          stock: next,
+          ...(next <= 0 ? { soldOut: true } : {})
+        });
+      } catch (err) {
+        console.error('Stock update failed', pid, err);
+      }
+    }
+  };
+
   const addToCart = (product) => {
     const av = getProductAvailability(product);
     if (product.soldOut || av.mode === 'sold_out' || !av.canBuy) {
@@ -2829,12 +2852,21 @@ export default function App() {
       await updateDoc(doc(db, 'artifacts', appId, 'blogPosts', post.id), { likes });
     } catch (err) {
       console.error(err);
-      showNotification('Could not update like. Try again.', 'error');
+      showNotification('Could not update like (permissions). Publish new Firestore rules.', 'error');
     }
   };
 
   const handleBlogComment = async (post) => {
-    if (!user || !db || !blogComment.trim() || post.allowComments === false) return;
+    if (!user) {
+      showNotification('Sign in to comment.', 'error');
+      setProfileModalOpen(true);
+      return;
+    }
+    if (!db || !blogComment.trim()) return;
+    if (post.allowComments === false || storeSettings.commentsOpen === false) {
+      showNotification('Comments are turned off for this post.', 'error');
+      return;
+    }
     const comments = Array.isArray(post.comments) ? [...post.comments] : [];
     comments.push({
       id: Date.now().toString(36),
@@ -2843,9 +2875,14 @@ export default function App() {
       text: blogComment.trim(),
       createdAt: new Date().toISOString()
     });
-    await updateDoc(doc(db, 'artifacts', appId, 'blogPosts', post.id), { comments });
-    setBlogComment('');
-    showNotification('Comment added.');
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'blogPosts', post.id), { comments });
+      setBlogComment('');
+      showNotification('Comment added.');
+    } catch (err) {
+      console.error(err);
+      showNotification('Could not post comment (permissions). Publish new Firestore rules.', 'error');
+    }
   };
 
   const handleDeleteBlog = async (id) => {
@@ -2920,12 +2957,45 @@ export default function App() {
     }
   };
 
-  const handleDeleteThread = async (id) => {
-    if (!db || !isAdmin) return;
-    if (!window.confirm('Delete this thread?')) return;
-    await deleteDoc(doc(db, 'artifacts', appId, 'forumThreads', id));
-    setSelectedThread(null);
-    showNotification('Thread deleted.');
+  const handleDeleteThread = async (thread) => {
+    if (!db || !user) return;
+    const id = typeof thread === 'string' ? thread : thread?.id;
+    const authorId = typeof thread === 'object' ? thread?.authorId : null;
+    const can = isAdmin || (authorId && authorId === user.uid);
+    if (!can) {
+      showNotification('You can only delete your own threads.', 'error');
+      return;
+    }
+    if (!window.confirm('Delete this thread permanently?')) return;
+    try {
+      await deleteDoc(doc(db, 'artifacts', appId, 'forumThreads', id));
+      setSelectedThread(null);
+      showNotification('Thread deleted.');
+    } catch (err) {
+      console.error(err);
+      showNotification('Could not delete thread. Publish updated Firestore rules.', 'error');
+    }
+  };
+
+  const handleDeleteOwnReply = async (thread, reply) => {
+    if (!db || !user || !thread || !reply) return;
+    const isOwn = reply.userId === user.uid;
+    if (!isAdmin && !isOwn) {
+      showNotification('You can only delete your own replies.', 'error');
+      return;
+    }
+    if (!window.confirm('Delete this reply?')) return;
+    const replies = (Array.isArray(thread.replies) ? thread.replies : []).filter((r) => r.id !== reply.id);
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'forumThreads', thread.id), {
+        replies,
+        updatedAt: new Date().toISOString()
+      });
+      showNotification('Reply deleted.');
+    } catch (err) {
+      console.error(err);
+      showNotification('Could not delete reply.', 'error');
+    }
   };
 
   const handleTicketStatus = async (id, status) => {
@@ -3645,6 +3715,13 @@ export default function App() {
           },
           { merge: true }
         );
+
+        // Reduce stock / auto sold-out after successful payment
+        try {
+          await applyStockReduction(pending.items || []);
+        } catch (stockErr) {
+          console.error('Stock reduction error', stockErr);
+        }
 
         try {
           await sendActualEmail(
@@ -6465,7 +6542,7 @@ return (
                 <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-3">
                   <div className="flex justify-between gap-2">
                     <h2 className="text-xl font-bold text-white">{thread.title}</h2>
-                    {isAdmin && <button type="button" onClick={() => handleDeleteThread(thread.id)} className="text-xs text-rose-400">Delete</button>}
+                    {(isAdmin || (user && thread.authorId === user.uid)) && <button type="button" onClick={() => handleDeleteThread(thread)} className="text-xs text-rose-400 shrink-0">Delete thread</button>}
                   </div>
                   <p className="text-xs text-zinc-500">{thread.authorName} · {thread.createdAt ? new Date(thread.createdAt).toLocaleString('en-GB') : ''}</p>
                   <p className="text-sm text-zinc-300 whitespace-pre-wrap">{thread.body}</p>
@@ -6474,7 +6551,12 @@ return (
                   <h3 className="text-sm font-bold text-white">Replies ({(thread.replies || []).length})</h3>
                   {(thread.replies || []).map((r) => (
                     <div key={r.id} className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-xs">
-                      <span className="font-bold text-zinc-200">{r.userName}</span>
+                      <div className="flex justify-between gap-2 items-start">
+                        <span className="font-bold text-zinc-200">{r.userName}</span>
+                        {(isAdmin || (user && r.userId === user.uid)) && (
+                          <button type="button" onClick={() => handleDeleteOwnReply(thread, r)} className="text-[10px] text-rose-400 shrink-0">Delete</button>
+                        )}
+                      </div>
                       <p className="text-zinc-300 mt-1 whitespace-pre-wrap">{r.text}</p>
                     </div>
                   ))}
