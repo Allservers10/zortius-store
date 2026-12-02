@@ -3985,23 +3985,19 @@ return (
       {/* Header */}
       <header className="sticky top-0 z-40 max-w-[100vw] overflow-x-clip bg-zinc-950/95 backdrop-blur-xl border-b border-zinc-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-3">
+          <div className="flex items-center justify-between h-14 gap-2">
             {/* Brand */}
-            <div className="flex items-center gap-2.5 min-w-0 cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
+            <div className="flex items-center min-w-0 cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
               <img
-                src="/logo.jpg"
+                src="/logo.jpg?v=3"
                 alt="Zortius"
-                className="h-10 sm:h-12 w-auto max-w-[120px] object-contain shrink-0"
+                className="h-8 sm:h-9 w-auto max-h-9 max-w-[100px] sm:max-w-[120px] object-contain object-left"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
-              <div className="hidden sm:block leading-tight">
-                <span className="text-base font-black tracking-[0.14em] text-white">ZORTIUS</span>
-                <span className="block text-[9px] tracking-[0.2em] text-orange-400/90 font-semibold uppercase">Built for focus</span>
-              </div>
             </div>
 
             {/* Primary nav — fewer links so nothing overflows */}
-            <nav className="hidden lg:flex items-center gap-5 xl:gap-6 flex-1 justify-center min-w-0">
+            <nav className="hidden lg:flex items-center gap-4 xl:gap-5 flex-1 justify-center min-w-0">
               {[
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
@@ -7338,7 +7334,7 @@ return (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-10 mb-12">
               <div className="col-span-2 md:col-span-1 space-y-4">
                 <div className="flex items-center gap-3">
-                  <img src="/logo.jpg" alt="" className="h-12 w-auto object-contain" />
+                  <img src="/logo.jpg?v=3" alt="Zortius" className="h-8 w-auto max-w-[96px] object-contain" />
                   <p className="text-sm font-semibold text-white tracking-tight">Zortius</p>
                 </div>
                 <p className="text-xs text-zinc-500 leading-relaxed">Hardware for people who measure twice. Workstations, displays, and tools with honest specs.</p>
