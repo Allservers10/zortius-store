@@ -6452,74 +6452,105 @@ return (
                   ))}
                 </div>
 
-                <div className="pt-6 border-t border-zinc-800 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-zinc-500 block">Total Price (GBP)</span>
-                    <span className="text-3xl font-black text-white">£{(Number(selectedProduct.price) + Object.values(selectedTypeMap || {}).reduce((s, v) => s + (Number(v?.priceAdd) || 0), 0)).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                <div className="pt-6 border-t border-zinc-800 space-y-4">
+                  {/* Price + primary actions */}
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="shrink-0">
+                      <span className="text-xs text-zinc-500 block">Total price (GBP)</span>
+                      <span className="text-3xl font-black text-white tracking-tight">
+                        £{(Number(selectedProduct.price) + Object.values(selectedTypeMap || {}).reduce((s, v) => s + (Number(v?.priceAdd) || 0), 0)).toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-2 w-full sm:w-auto sm:items-end">
+                      {(() => {
+                        const av = getProductAvailability(selectedProduct);
+                        if (av.canPreorder) {
+                          return (
+                            <button
+                              type="button"
+                              disabled={waitlistSubmitting}
+                              onClick={() => { if (user?.email) setWaitlistEmail(user.email); handlePreorder(selectedProduct); }}
+                              className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm disabled:opacity-60"
+                            >
+                              {waitlistSubmitting ? 'Saving…' : 'Register interest'}
+                            </button>
+                          );
+                        }
+                        if (av.canBuy) {
+                          const st = getAvailableStock(selectedProduct);
+                          const inBasket = cartQtyForProduct(selectedProduct.id);
+                          return (
+                            <div className="flex flex-col gap-2 w-full sm:items-end">
+                              {st !== null && (
+                                <p className={`text-xs font-semibold ${st <= 3 ? 'text-amber-300' : 'text-zinc-400'}`}>
+                                  {st <= 0 ? 'Out of stock' : st <= 3 ? `Only ${st} left` : `${st} in stock`}
+                                  {inBasket > 0 ? ` · ${inBasket} in basket` : ''}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap gap-2 justify-start sm:justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => addToCart(selectedProduct)}
+                                  disabled={st !== null && inBasket >= st}
+                                  className="px-6 py-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  <ShoppingCart className="w-4 h-4" />
+                                  {st !== null && inBasket >= st ? 'Max in basket' : 'Add to basket'}
+                                </button>
+                                <button type="button" onClick={() => shareProduct(selectedProduct)} className="px-4 py-3.5 rounded-full border border-zinc-700 text-zinc-200 text-sm font-semibold hover:border-cyan-500/40">
+                                  Share
+                                </button>
+                                <button type="button" onClick={() => copyText(`${window.location.origin}/shop/${selectedProduct.slug || selectedProduct.id}`, 'Link copied')} className="px-4 py-3.5 rounded-full border border-zinc-800 text-zinc-400 text-sm hover:text-zinc-200">
+                                  Copy link
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        }
+                        // Scheduled / closed / sold out — status chip, not a giant overlapping pill
+                        return (
+                          <div className="inline-flex max-w-full items-center rounded-full border border-zinc-700 bg-zinc-900/90 px-3.5 py-2">
+                            <span className="text-xs font-semibold text-zinc-200 whitespace-normal text-left leading-snug">
+                              {av.label || 'Unavailable'}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+
+                  {/* Status + warranty + secondary actions — own row, never overlaps price */}
+                  <div className="space-y-2">
                     {(() => {
                       const av = getProductAvailability(selectedProduct);
-                      if (av.canPreorder) {
-                        return (
-                          <button type="button" disabled={waitlistSubmitting} onClick={() => { if (user?.email) setWaitlistEmail(user.email); handlePreorder(selectedProduct); }} className="px-8 py-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
-                            {waitlistSubmitting ? 'Saving…' : 'Pre-order open — register interest'}
-                          </button>
-                        );
-                      }
-                      if (av.canBuy) {
-                        const st = getAvailableStock(selectedProduct);
-                        const inBasket = cartQtyForProduct(selectedProduct.id);
-                        return (
-                          <>
-                          {st !== null && (
-                            <p className={`text-xs font-semibold mb-2 ${st <= 3 ? 'text-amber-300' : 'text-zinc-400'}`}>
-                              {st <= 0 ? 'Out of stock' : st <= 3 ? `Only ${st} left` : `${st} in stock`}
-                              {inBasket > 0 ? ` · ${inBasket} in basket` : ''}
-                            </p>
-                          )}
-                          <button type="button" onClick={() => addToCart(selectedProduct)} disabled={st !== null && inBasket >= st} className="px-8 py-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
-                            <ShoppingCart className="w-5 h-5" /> {getAvailableStock(selectedProduct) !== null && cartQtyForProduct(selectedProduct.id) >= getAvailableStock(selectedProduct) ? 'Max in basket' : 'Add to Basket'}
-                          </button>
-                          <button type="button" onClick={() => shareProduct(selectedProduct)} className="px-5 py-3.5 rounded-full border border-zinc-700 text-zinc-200 text-sm font-semibold hover:border-cyan-500/40">
-                            Share
-                          </button>
-                          <button type="button" onClick={() => copyText(`${window.location.origin}/shop/${selectedProduct.slug || selectedProduct.id}`, 'Link copied')} className="px-5 py-3.5 rounded-full border border-zinc-800 text-zinc-400 text-sm hover:text-zinc-200">
-                            Copy link
-                          </button>
-                          </>
-                        );
-                      }
+                      if (!av.label) return null;
                       return (
-                        <button type="button" disabled className="px-8 py-3.5 rounded-full bg-zinc-800 text-zinc-400 font-semibold text-sm cursor-not-allowed">
-                          {av.label || 'Unavailable'}
-                        </button>
+                        <p className={`text-xs font-medium ${av.mode === 'preorder_open' ? 'text-emerald-300' : av.mode === 'preorder_scheduled' ? 'text-sky-300' : 'text-zinc-500'}`}>
+                          {av.label}
+                          {selectedProduct.name ? ` · ${selectedProduct.name}` : ''}
+                        </p>
                       );
                     })()}
+                    <p className="text-[11px] text-zinc-500 leading-relaxed max-w-xl">
+                      Warranty details confirmed at purchase. Typical coverage aims for 12 months on systems unless stated otherwise. See Shipping &amp; returns for delivery rules.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleWishlist(selectedProduct)}
+                        className="text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
+                      >
+                        {wishlist.some((x) => x.id === selectedProduct.id) ? '♥ Saved' : '♡ Save for later'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copyText(`${window.location.origin}/shop/${selectedProduct.slug || selectedProduct.id}`, 'Link copied')}
+                        className="text-xs font-semibold text-zinc-500 hover:text-white transition"
+                      >
+                        Copy link
+                      </button>
+                    </div>
                   </div>
-                  <p className={`text-xs ${getProductAvailability(selectedProduct).mode === 'preorder_open' ? 'text-emerald-300' : 'text-zinc-500'}`}>
-                    {getProductAvailability(selectedProduct).label}
-                    {selectedProduct.name ? ` · ${selectedProduct.name}` : ''}
-                  </p>
-                  <p className="text-[11px] text-zinc-500 leading-relaxed">Warranty details confirmed at purchase. Typical coverage aims for 12 months on systems unless stated otherwise. See Shipping & returns for delivery rules.</p>
-                  <button
-                    type="button"
-                    onClick={() => toggleWishlist(selectedProduct)}
-                    className="text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
-                  >
-                    {wishlist.some((x) => x.id === selectedProduct.id) ? '♥ Saved' : '♡ Save for later'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const url = `${window.location.origin}/shop`;
-                      navigator.clipboard?.writeText(url + '?product=' + selectedProduct.id);
-                      showNotification('Link copied');
-                    }}
-                    className="text-xs font-semibold text-zinc-500 hover:text-white transition ml-3"
-                  >
-                    Copy link
-                  </button>
                 </div>
               </div>
             </div>
