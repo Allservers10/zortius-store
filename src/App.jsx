@@ -3983,139 +3983,128 @@ return (
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-40 max-w-[100vw] overflow-x-clip bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/60">
+      <header className="sticky top-0 z-40 max-w-[100vw] overflow-x-clip bg-zinc-950/95 backdrop-blur-xl border-b border-zinc-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-24 sm:h-28">
-            <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigateTo('home', '/')}>
+          <div className="flex items-center justify-between h-16 gap-3">
+            {/* Brand */}
+            <div className="flex items-center gap-2.5 min-w-0 cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
               <img
                 src="/logo.jpg"
-                alt="Zortius logo — circuit Z mark"
-                className="h-16 sm:h-20 md:h-28 w-auto max-w-[300px] object-contain shrink-0"
+                alt="Zortius"
+                className="h-10 sm:h-12 w-auto max-w-[120px] object-contain shrink-0"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
-              <div className="hidden xs:block sm:block">
-                <span className="text-xl font-black tracking-wider bg-gradient-to-r from-white via-orange-200 to-sky-400 bg-clip-text text-transparent">
-                  ZORTIUS
-                </span>
-                <span className="block text-[10px] tracking-widest text-orange-400/90 font-semibold uppercase">Built for focus</span>
+              <div className="hidden sm:block leading-tight">
+                <span className="text-base font-black tracking-[0.14em] text-white">ZORTIUS</span>
+                <span className="block text-[9px] tracking-[0.2em] text-orange-400/90 font-semibold uppercase">Built for focus</span>
               </div>
             </div>
 
-            <nav className="hidden md:flex items-center gap-7">
+            {/* Primary nav — fewer links so nothing overflows */}
+            <nav className="hidden lg:flex items-center gap-5 xl:gap-6 flex-1 justify-center min-w-0">
               {[
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
                 { tab: 'blog', path: '/blog', label: 'Blog' },
-                { tab: 'socials', path: '/socials', label: 'Socials' },
-                ...(newsletterSubscribed || isAdmin ? [{ tab: 'newsletter', path: '/newsletter', label: 'Updates' }] : []),
-                { tab: 'forum', path: '/forum', label: 'Forum' },
                 { tab: 'applications', path: '/careers', label: 'Careers' },
-                { tab: 'compare', path: '/compare', label: 'Compare' },
-                { tab: 'about', path: '/about', label: 'About' },
-                { tab: 'faq', path: '/faq', label: 'FAQ' },
-                { tab: 'contact', path: '/contact', label: 'Contact' },
+                { tab: 'forum', path: '/forum', label: 'Forum' },
+                ...(newsletterSubscribed || isAdmin ? [{ tab: 'newsletter', path: '/newsletter', label: 'Updates' }] : []),
               ].map((item) => (
                 <button
                   key={item.tab}
                   type="button"
-                  onClick={() => {
-                    if (item.tab === 'contact') { setContactModalOpen(true); return; }
-                    navigateTo(item.tab, item.path);
-                  }}
-                  className={`relative text-[13px] font-medium tracking-wide transition-colors hover:text-white pb-1 ${
-                    activeTab === item.tab ? 'text-white' : 'text-zinc-400'
+                  onClick={() => navigateTo(item.tab, item.path)}
+                  className={`relative text-[13px] font-medium tracking-wide transition-colors pb-0.5 shrink-0 ${
+                    activeTab === item.tab ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   {item.label}
                   {activeTab === item.tab && (
-                    <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-cyan-400" />
+                    <span className="absolute left-0 right-0 -bottom-1 h-0.5 rounded-full bg-sky-400" />
                   )}
                 </button>
               ))}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => navigateTo('admin', '/admin')}
-                  className={`relative text-[13px] font-semibold tracking-wide transition-colors hover:text-zinc-200 pb-1 ${
-                    activeTab === 'admin' ? 'text-zinc-100' : 'text-cyan-600'
-                  }`}
-                >
-                  Admin
-                  {activeTab === 'admin' && <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-cyan-400" />}
+              {/* More menu */}
+              <div className="relative group">
+                <button type="button" className="text-[13px] font-medium text-zinc-400 hover:text-zinc-200">
+                  More
                 </button>
-              )}
+                <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50">
+                  <div className="min-w-[10rem] rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl py-1.5">
+                    {[
+                      { tab: 'socials', path: '/socials', label: 'Socials' },
+                      { tab: 'compare', path: '/compare', label: 'Compare' },
+                      { tab: 'about', path: '/about', label: 'About' },
+                      { tab: 'faq', path: '/faq', label: 'FAQ' },
+                      { tab: 'contact', path: '/contact', label: 'Contact' },
+                      { tab: 'devices', path: '/devices', label: 'Devices' },
+                    ].map((item) => (
+                      <button
+                        key={item.tab}
+                        type="button"
+                        onClick={() => {
+                          if (item.tab === 'contact') { setContactModalOpen(true); return; }
+                          navigateTo(item.tab, item.path);
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </nav>
 
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setProfileModalOpen(true)}
-                className="flex items-center gap-2.5 px-3.5 py-2 bg-zinc-900 hover:bg-slate-800 border border-zinc-800 rounded-xl text-zinc-300 hover:text-zinc-100 transition-all cursor-pointer"
-              >
-                <div className="w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-600 flex items-center justify-center text-zinc-100">
-                  <User className="w-4 h-4" />
-                </div>
-                <div className="hidden sm:block text-left">
-                  <span className="block text-xs font-bold text-zinc-200 line-clamp-1">{renderSafe(userName, 'Sign In')}</span>
-                  <span className={`block text-[10px] font-medium ${sessionUser ? 'text-emerald-400' : 'text-zinc-400'}`}>
-                    {sessionUser ? '● Signed In' : '○ Click to Login'}
-                  </span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigateTo('wishlist', '/wishlist')}
-                className="relative p-2.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-zinc-300 hover:text-rose-400 transition-all cursor-pointer"
-                aria-label="Wishlist"
-                title="Wishlist"
-              >
-                <Heart className={`w-5 h-5 ${wishlist.length ? 'fill-rose-500 text-rose-500' : ''}`} />
-                {wishlist.length > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white font-black text-[10px] w-5 h-5 flex items-center justify-center rounded-full border-2 border-zinc-950">
-                    {wishlist.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigateTo('cart', '/cart')}
-                className="relative p-2.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-zinc-300 hover:text-zinc-100 transition-all flex items-center gap-2 cursor-pointer"
-                aria-label="Basket"
-              >
-                <ShoppingCart className="w-5 h-5" />
-                <span className="sr-only">Basket</span>
-                {cartItemCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-white text-zinc-950 font-black text-xs w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
-                    {cartItemCount}
-                  </span>
-                )}
-              </button>
-
+            {/* Actions */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => navigateTo('admin', '/admin')}
-                  className="md:hidden px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-[10px] font-black uppercase tracking-wide text-cyan-300"
+                  className="hidden sm:inline-flex px-2 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-[10px] font-black uppercase tracking-wide text-cyan-300"
                 >
                   Admin
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(true)}
+                className="flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 pl-1 pr-2.5 py-1 hover:border-zinc-500 transition max-w-[9.5rem] sm:max-w-none"
+              >
+                <span className="w-7 h-7 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-300 shrink-0">
+                  <User className="w-3.5 h-3.5" />
+                </span>
+                <span className="hidden sm:flex flex-col items-start min-w-0">
+                  <span className="text-[11px] font-semibold text-white truncate max-w-[6rem]">{userName || (user ? 'Account' : 'Sign in')}</span>
+                  {user && <span className="text-[9px] text-emerald-400 font-medium">Signed in</span>}
+                </span>
+              </button>
+              <button type="button" onClick={() => navigateTo('wishlist', '/wishlist')} className="p-2 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white relative" aria-label="Wishlist">
+                <Heart className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={() => navigateTo('cart', '/cart')} className="p-2 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white relative" aria-label="Basket">
+                <ShoppingCart className="w-4 h-4" />
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-0.5 rounded-full bg-sky-400 text-zinc-950 text-[9px] font-black flex items-center justify-center">{cartItemCount > 9 ? '9+' : cartItemCount}</span>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-300 hover:text-white"
+                className="lg:hidden p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300"
+                aria-label="Open menu"
               >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
           </div>
         </div>
-      
-        {/* MOBILE NAV */}
+
+        {/* Mobile nav */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-zinc-800 bg-zinc-950/98 backdrop-blur-xl">
-            <nav className="px-4 py-3 flex flex-col gap-0.5">
+          <div className="lg:hidden border-t border-zinc-800 bg-zinc-950/98 backdrop-blur-xl">
+            <nav className="px-4 py-3 flex flex-col gap-0.5 max-h-[70vh] overflow-y-auto">
               {[
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
@@ -4125,52 +4114,43 @@ return (
                 { tab: 'forum', path: '/forum', label: 'Forum' },
                 { tab: 'applications', path: '/careers', label: 'Careers' },
                 { tab: 'compare', path: '/compare', label: 'Compare' },
+                { tab: 'devices', path: '/devices', label: 'Devices' },
                 { tab: 'orders', path: '/account/orders', label: `Orders (${orders.length})` },
                 { tab: 'about', path: '/about', label: 'About' },
                 { tab: 'faq', path: '/faq', label: 'FAQ' },
               ].map((item) => (
-                <button key={item.tab} type="button" onClick={() => navigateTo(item.tab, item.path)} className={`text-left px-4 py-3.5 rounded-xl text-sm font-medium ${activeTab === item.tab ? 'bg-white/5 text-white' : 'text-zinc-300'}`}>{item.label}</button>
+                <button key={item.tab} type="button" onClick={() => navigateTo(item.tab, item.path)} className={`text-left px-4 py-3 rounded-xl text-sm font-medium ${activeTab === item.tab ? 'bg-white/5 text-white' : 'text-zinc-300'}`}>{item.label}</button>
               ))}
-              <button type="button" onClick={() => { setContactModalOpen(true); setMobileMenuOpen(false); }} className="text-left px-4 py-3.5 rounded-xl text-sm font-medium text-zinc-300">Contact Support</button>
+              <button type="button" onClick={() => { setContactModalOpen(true); setMobileMenuOpen(false); }} className="text-left px-4 py-3 rounded-xl text-sm font-medium text-zinc-300">Contact</button>
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    navigateTo('admin', '/admin');
-                  }}
-                  className={`text-left px-4 py-3.5 rounded-xl text-sm font-black border ${
-                    activeTab === 'admin'
-                      ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                      : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
-                  }`}
-                >
-                  {isFullAdmin ? 'Admin panel' : 'Admin panel (limited)'}
-                </button>
+                <button type="button" onClick={() => { setMobileMenuOpen(false); navigateTo('admin', '/admin'); }} className="text-left px-4 py-3 rounded-xl text-sm font-black text-cyan-300 border border-cyan-500/30 bg-cyan-500/10">Admin panel</button>
               )}
-              <button type="button" onClick={() => { setProfileModalOpen(true); setMobileMenuOpen(false); }} className="text-left px-4 py-3.5 rounded-xl text-sm font-medium text-zinc-300">{sessionUser ? 'Account' : 'Sign In'}</button>
             </nav>
           </div>
         )}
-
       </header>
       {/* Live system status */}
-      <div className="border-b border-zinc-900 bg-zinc-950">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex items-center gap-2 text-zinc-400">
-            <span className={`h-1.5 w-1.5 rounded-full ${storeSettings.takingOrders ? 'bg-emerald-400' : 'bg-amber-400'} animate-pulse`} />
-            <span className="font-semibold text-zinc-300">{storeSettings.statusLabel}</span>
-            <span className="text-zinc-600">·</span>
-            <span className="truncate max-w-[min(100%,28rem)]">{storeSettings.announcement}</span>
+      <div className="border-b border-zinc-900/80 bg-zinc-950">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-3 text-[11px]">
+          <div className="flex items-center gap-2 min-w-0 text-zinc-400">
+            <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${storeSettings.takingOrders ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            <span className="font-semibold text-zinc-300 shrink-0">{storeSettings.takingOrders ? 'Checkout open' : 'Browse only'}</span>
+            {storeSettings.hiringOpen && (
+              <>
+                <span className="text-zinc-600 shrink-0">·</span>
+                <span className="text-emerald-400/90 font-medium shrink-0">Hiring</span>
+              </>
+            )}
+            {storeSettings.announcement && storeSettings.announcement !== 'Welcome to Zortius.' && (
+              <>
+                <span className="text-zinc-600 shrink-0 hidden sm:inline">·</span>
+                <span className="truncate text-zinc-500 hidden sm:inline max-w-[20rem] lg:max-w-md">{storeSettings.announcement}</span>
+              </>
+            )}
           </div>
-          <div className="flex items-center gap-3 text-zinc-500">
-            <button type="button" onClick={() => setCmdOpen(true)} className="hover:text-zinc-200 transition">
-              <span className="hidden sm:inline">⌘K menu</span>
-              <span className="sm:hidden">Menu</span>
-            </button>
-            <button type="button" onClick={() => setAiDrawerOpen(true)} className="hover:text-zinc-200 transition">
-              Support
-            </button>
+          <div className="flex items-center gap-3 text-zinc-500 shrink-0">
+            <button type="button" onClick={() => setCmdOpen(true)} className="hover:text-zinc-200 transition">⌘K</button>
+            <button type="button" onClick={() => setAiDrawerOpen(true)} className="hover:text-zinc-200 transition">Support</button>
           </div>
         </div>
       </div>
