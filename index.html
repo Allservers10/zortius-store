@@ -2,10 +2,10 @@
 <html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
     <title>Zortius — Hardware company | Workstations &amp; displays</title>
-    <meta name="description" content="Zortius designs workstations, displays, and peripherals. UK-first. Contact help@zortius.com." />
+    <meta name="description" content="Zortius designs workstations, displays, and peripherals. UK-first. Contact help@zortius.com · admissions@zortius.com · hello@zortius.com." />
     <meta name="author" content="Zortius" />
     <meta name="application-name" content="Zortius" />
     <meta name="theme-color" content="#09090b" />
@@ -16,7 +16,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Zortius" />
     <meta property="og:title" content="Zortius — Hardware company" />
-    <meta property="og:description" content="Workstations, displays, and peripherals. UK-first. help@zortius.com" />
+    <meta property="og:description" content="Workstations, displays, and peripherals. UK-first. help@zortius.com · admissions@zortius.com · hello@zortius.com" />
     <meta property="og:url" content="https://www.zortius.com/" />
     <meta property="og:image" content="https://www.zortius.com/logo.jpg?v=2" />
     <meta property="og:image:alt" content="Zortius logo" />
@@ -34,16 +34,50 @@
       "name": "Zortius",
       "url": "https://www.zortius.com",
       "logo": "https://www.zortius.com/logo.jpg?v=2",
-      "email": "help@zortius.com",
+      "email": "help@zortius.com · admissions@zortius.com · hello@zortius.com",
       "contactPoint": {
         "@type": "ContactPoint",
-        "email": "help@zortius.com",
+        "email": "help@zortius.com · admissions@zortius.com · hello@zortius.com",
         "contactType": "customer support",
         "availableLanguage": "English",
         "areaServed": "GB"
       }
     }
     </script>
+  
+    <style>
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        overflow-x: clip;
+        max-width: 100%;
+      }
+      body {
+        margin: 0;
+        overflow-x: clip;
+        max-width: 100%;
+        overscroll-behavior-x: none;
+        background: #09090b;
+      }
+      #root {
+        min-height: 100dvh;
+        max-width: 100%;
+        overflow-x: clip;
+      }
+      img, video, canvas, svg {
+        max-width: 100%;
+        height: auto;
+      }
+      * {
+        min-width: 0;
+      }
+      /* Avoid iOS input zoom jump on small inputs — keep >=16px where possible */
+      @media (max-width: 640px) {
+        input, select, textarea, button {
+          max-width: 100%;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

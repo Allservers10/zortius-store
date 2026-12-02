@@ -39,6 +39,8 @@ const isAdminEmail = (email) => {
   return e === ADMIN_EMAIL.toLowerCase() || e === LIMITED_ADMIN_EMAIL.toLowerCase();
 };
 const SUPPORT_EMAIL = 'help@zortius.com';
+const ADMISSIONS_EMAIL = 'admissions@zortius.com';
+const HELLO_EMAIL = 'hello@zortius.com';
 const API_BASE = 'https://www.zortius.com'; // apex redirects drop POSTs — always use www for APIs
 
 // Shown in cart/checkout — keep in sync with Vercel UK_SHIPPING_GBP (default 5.99)
@@ -58,16 +60,16 @@ const COMPANY_POSTAL = 'Zortius, United Kingdom'; // replace with full postal ad
 const COMPANY_LEGAL_NAME = 'Zortius';
 // Edit these to your real profiles
 const SOCIALS = [
-  { id: 'instagram', label: 'Instagram', handle: '@zortius', url: 'https://www.instagram.com/zortiusofficial' },
-  { id: 'youtube', label: 'YouTube', handle: 'Zortius', url: 'https://www.youtube.com/@zortiusofficial' },
-  { id: 'x', label: 'X', handle: '@zortius', url: 'https://x.com/zortiusofficial' },
-  { id: 'tiktok', label: 'TikTok', handle: '@zortius', url: 'https://www.tiktok.com/@zortiusofficial' },
-  { id: 'linkedin', label: 'LinkedIn', handle: 'Zortius', url: 'https://www.linkedin.com/' },
-  { id: 'discord', label: 'Discord', handle: 'Community', url: 'https://discord.gg/' }
+  { id: 'instagram', label: 'Instagram', handle: '@zortius', url: 'https://www.instagram.com/zortius' },
+  { id: 'youtube', label: 'YouTube', handle: 'Zortius', url: 'https://www.youtube.com/@zortius' },
+  { id: 'x', label: 'X', handle: '@zortius', url: 'https://x.com/zortius' },
+  { id: 'tiktok', label: 'TikTok', handle: '@zortius', url: 'https://www.tiktok.com/@zortius' },
+  { id: 'linkedin', label: 'LinkedIn', handle: 'Zortius', url: 'https://www.linkedin.com/company/zortius' },
+  { id: 'discord', label: 'Discord', handle: 'Community', url: 'https://discord.gg/zortius' }
 ];
-const INSTAGRAM_URL = SOCIALS.find((s) => s.id === 'instagram')?.url || 'https://www.instagram.com/zortiusofficial';
-const INSTAGRAM_HANDLE = SOCIALS.find((s) => s.id === 'instagram')?.handle || '@zortiusofficial';
-const YOUTUBE_URL = SOCIALS.find((s) => s.id === 'youtube')?.url || 'https://www.youtube.com/@zortiusofficial';
+const INSTAGRAM_URL = SOCIALS.find((s) => s.id === 'instagram')?.url || 'https://www.instagram.com/zortius';
+const INSTAGRAM_HANDLE = SOCIALS.find((s) => s.id === 'instagram')?.handle || '@zortius';
+const YOUTUBE_URL = SOCIALS.find((s) => s.id === 'youtube')?.url || 'https://www.youtube.com/@zortius';
 
 const renderSafe = (val, fallback = '') => {
   if (val === null || val === undefined) return fallback;
@@ -1035,7 +1037,7 @@ export default function App() {
     setIsSendingContact(false);
     setContactModalOpen(false);
     setContactInquiry('');
-    showNotification('Inquiry sent! A confirmation copy has been emailed to you.', 'success');
+    showNotification('Inquiry sent! We will reply from ' + HELLO_EMAIL + ' or ' + SUPPORT_EMAIL + '.', 'success');
   };
 
   // -------------------- AUTH HANDLERS --------------------
@@ -3454,8 +3456,22 @@ ${SUPPORT_EMAIL}`;
       });
       const message =
         decision === 'Accepted'
-          ? `Hi ${submission.applicantName || 'there'},\n\nThank you for applying for ${submission.applicationTitle} at Zortius. Your application has been accepted. We will contact you further with the next steps.\n\nKind regards,\nZortius Team`
-          : `Hi ${submission.applicantName || 'there'},\n\nThank you for taking the time to apply for ${submission.applicationTitle} at Zortius. Unfortunately, we will not be progressing your application at this time. We appreciate your interest and wish you the best.\n\nKind regards,\nZortius Team`;
+          ? `Hi ${submission.applicantName || 'there'},
+
+Thank you for applying for ${submission.applicationTitle} at Zortius. Your application has been accepted. We will contact you with next steps.
+
+Admissions: ${ADMISSIONS_EMAIL}
+
+Kind regards,
+Zortius Team`
+          : `Hi ${submission.applicantName || 'there'},
+
+Thank you for applying for ${submission.applicationTitle} at Zortius. Unfortunately we will not progress your application at this time.
+
+Admissions: ${ADMISSIONS_EMAIL}
+
+Kind regards,
+Zortius Team`;
       await sendActualEmail(
         EMAIL_CONTACT,
         toEmail,
@@ -3891,7 +3907,7 @@ ${SUPPORT_EMAIL}`;
             pending.customerName || String(pending.customerEmail).split('@')[0],
             pending.id || orderDocId,
             'PAID',
-            'Thanks for your order.\n\nOrder: ' + (pending.id || orderDocId) + '\nTotal: £' + Number(pending.total || 0).toFixed(2) + '\nStatus: Paid\n\nShip to:\n' + (pending.shippingAddress || '') + '\n\nOrder History: https://www.zortius.com/account/orders\n\n— Zortius\n' + SUPPORT_EMAIL
+            'Thanks for your order.\n\nOrder: ' + (pending.id || orderDocId) + '\nTotal: £' + Number(pending.total || 0).toFixed(2) + '\nStatus: Paid\n\nShip to:\n' + (pending.shippingAddress || '') + '\n\nOrder History: https://www.zortius.com/account/orders\n\n— Zortius\n' + HELLO_EMAIL
           );
         } catch (mailErr) {
           console.warn('order email', mailErr);
@@ -5087,7 +5103,7 @@ return (
                   <li>RESEND_API_KEY + hello@ domain verified — test code + order email</li>
                   <li>Orders OPEN only when ready to take money</li>
                   <li>Package shipping set on each product</li>
-                  <li>Refunds / Privacy / Terms readable; help@zortius.com receives mail</li>
+                  <li>Refunds / Privacy / Terms readable; help@ / admissions@ / hello@ zortius.com receive mail</li>
                   <li>One full test: cart → pay → order history → ship + tracking</li>
                 </ul>
               </section>
@@ -5441,9 +5457,9 @@ return (
                 <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-zinc-300">
                   {storeSettings.hiringOpen
                     ? (openJobApplications().length > 0
-                      ? 'Open roles are listed below. Apply straight on this site — no separate portal. Every application is reviewed by our team.'
+                      ? 'Open roles are listed below. Apply straight on this site — no separate portal. Admissions: admissions@zortius.com.'
                       : 'We are hiring. Open individual roles in Admin, or check back soon.')
-                    : 'We are not hiring right now. When hiring is open, it will show on the home page and here for everyone.'}
+                    : 'We are not hiring right now. Questions: admissions@zortius.com.'}
                 </p>
                 {storeSettings.hiringOpen && openJobApplications().length > 0 && (
                   <button
@@ -7377,7 +7393,11 @@ return (
               </div>
             </div>
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-8 border-t border-zinc-900 text-[11px] text-zinc-600">
-              <span>© {new Date().getFullYear()} Zortius. All rights reserved. · UK fulfilment · Accounts 16+</span>
+              <span>© {new Date().getFullYear()} Zortius. All rights reserved. · UK fulfilment · Accounts 16+
+                <span className="block sm:inline sm:before:content-['·_'] mt-1 sm:mt-0">
+                  Support {SUPPORT_EMAIL} · Admissions {ADMISSIONS_EMAIL} · Hello {HELLO_EMAIL}
+                </span>
+              </span>
               <div className="flex gap-4">
                 <button type="button" onClick={() => navigateTo('privacy', '/privacy')} className="hover:text-zinc-400">Privacy</button>
                 <button type="button" onClick={() => navigateTo('terms', '/terms')} className="hover:text-zinc-400">Terms</button>
