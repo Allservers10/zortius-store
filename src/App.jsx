@@ -3985,13 +3985,13 @@ return (
       {/* Header */}
       <header className="sticky top-0 z-40 max-w-[100vw] overflow-x-clip bg-zinc-950/95 backdrop-blur-xl border-b border-zinc-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 gap-2">
+          <div className="flex items-center justify-between h-16 sm:h-[4.25rem] gap-3">
             {/* Brand */}
-            <div className="flex items-center min-w-0 cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
+            <div className="flex items-center gap-2 min-w-0 cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
               <img
-                src="/logo.jpg?v=3"
+                src="/logo.jpg?v=4"
                 alt="Zortius"
-                className="h-8 sm:h-9 w-auto max-h-9 max-w-[100px] sm:max-w-[120px] object-contain object-left"
+                className="h-10 sm:h-11 w-auto max-h-11 max-w-[128px] sm:max-w-[148px] object-contain object-left"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
             </div>
@@ -4054,6 +4054,22 @@ return (
 
             {/* Actions */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <form
+                className="hidden md:flex items-center"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  navigateTo('shop', '/shop');
+                }}
+              >
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search products…"
+                  className="w-36 lg:w-44 xl:w-52 bg-zinc-900 border border-zinc-800 rounded-full px-3.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-500/50"
+                  aria-label="Search products"
+                />
+              </form>
               {isAdmin && (
                 <button
                   type="button"
@@ -4101,6 +4117,22 @@ return (
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-zinc-800 bg-zinc-950/98 backdrop-blur-xl">
             <nav className="px-4 py-3 flex flex-col gap-0.5 max-h-[70vh] overflow-y-auto">
+              <form
+                className="px-1 pb-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  navigateTo('shop', '/shop');
+                }}
+              >
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search products…"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-zinc-500"
+                />
+              </form>
               {[
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
@@ -5839,6 +5871,22 @@ return (
                 </button>
               </div>
             )}
+
+            {/* Trust strip */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { t: 'UK fulfilment', s: 'Dispatch from the UK' },
+                { t: 'Secure checkout', s: 'Card payments via Stripe' },
+                { t: 'Order updates', s: 'Email when status changes' },
+                { t: 'Human support', s: 'help@zortius.com' },
+              ].map((x) => (
+                <div key={x.t} className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 px-3 py-3 sm:px-4">
+                  <p className="text-xs font-bold text-white">{x.t}</p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">{x.s}</p>
+                </div>
+              ))}
+            </div>
+
             {/* Hero — Apple-style featured pre-orders */}
             <section className="space-y-6">
               {(() => {
@@ -6534,6 +6582,9 @@ return (
                     <p className="text-[11px] text-zinc-500 leading-relaxed max-w-xl">
                       Warranty details confirmed at purchase. Typical coverage aims for 12 months on systems unless stated otherwise. See Shipping &amp; returns for delivery rules.
                     </p>
+                    <p className="text-[11px] text-zinc-400">
+                      UK shipping from product package rate · Typical dispatch 2–5 working days after payment (pre-orders ship after release).
+                    </p>
                     <div className="flex flex-wrap items-center gap-4 pt-1">
                       <button
                         type="button"
@@ -6541,6 +6592,29 @@ return (
                         className="text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
                       >
                         {wishlist.some((x) => x.id === selectedProduct.id) ? '♥ Saved' : '♡ Save for later'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            const raw = JSON.parse(localStorage.getItem('zortius_compare') || '[]');
+                            const id = selectedProduct.id;
+                            let next = Array.isArray(raw) ? raw.filter((x) => x !== id) : [];
+                            if (next.length >= 3 && !raw.includes(id)) {
+                              showNotification('Compare is limited to 3 products. Remove one on Compare.', 'error');
+                              return;
+                            }
+                            if (!raw.includes(id)) next = [...next, id].slice(0, 3);
+                            else next = raw.filter((x) => x !== id);
+                            localStorage.setItem('zortius_compare', JSON.stringify(next));
+                            showNotification(next.includes(id) ? 'Added to compare' : 'Removed from compare');
+                          } catch (_) {
+                            showNotification('Could not update compare', 'error');
+                          }
+                        }}
+                        className="text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
+                      >
+                        Compare
                       </button>
                       <button
                         type="button"
@@ -7365,7 +7439,7 @@ return (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-10 mb-12">
               <div className="col-span-2 md:col-span-1 space-y-4">
                 <div className="flex items-center gap-3">
-                  <img src="/logo.jpg?v=3" alt="Zortius" className="h-8 w-auto max-w-[96px] object-contain" />
+                  <img src="/logo.jpg?v=4" alt="Zortius" className="h-9 w-auto max-w-[110px] object-contain" />
                   <p className="text-sm font-semibold text-white tracking-tight">Zortius</p>
                 </div>
                 <p className="text-xs text-zinc-500 leading-relaxed">Hardware for people who measure twice. Workstations, displays, and tools with honest specs.</p>
