@@ -337,6 +337,8 @@ export default function App() {
 
   const [newReviewRating, setNewReviewRating] = useState(5);
   const [newReviewComment, setNewReviewComment] = useState('');
+  const [newReviewImages, setNewReviewImages] = useState(''); // comma-separated image URLs
+  const [staffReplyDraft, setStaffReplyDraft] = useState({}); // reviewId -> text
   const [profilePhone, setProfilePhone] = useState('');
   const [profileCompany, setProfileCompany] = useState('');
   const [profileBio, setProfileBio] = useState('');
@@ -561,8 +563,18 @@ export default function App() {
   // Reviews map
   useEffect(() => {
     if (!db) return;
-    const unsub = onSnapshot(doc(db, 'artifacts', appId, 'public_data', 'reviews'), (snap) => {
-      if (snap.exists() && snap.data()?.map) setReviews(snap.data().map);
+    const unsub = onSnapshot(collection(db, 'artifacts', appId, 'productReviews'), (snap) => {
+      const map = {};
+      snap.docs.forEach((d) => {
+        const r = { id: d.id, ...d.data() };
+        const pid = r.productId || 'unknown';
+        if (!map[pid]) map[pid] = [];
+        map[pid].push(r);
+      });
+      Object.keys(map).forEach((k) => {
+        map[k].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      });
+      setReviews(map);
     });
     return () => unsub();
   }, []);
@@ -705,7 +717,6 @@ export default function App() {
     if (clean === '/' || clean === '/home') return 'home';
     if (clean === '/admin') return 'admin';
     if (clean === '/shop' || clean.startsWith('/shop/')) return 'shop';
-    if (clean === '/devices' || clean.startsWith('/devices/')) return 'devices';
     if (clean === '/cart') return 'cart';
     if (clean === '/account/orders') return 'orders';
     if (clean === '/order-success') return 'order-success';
@@ -3005,6 +3016,24 @@ ${SUPPORT_EMAIL}`;
     }
   };
 
+  const deleteBlogComment = async (post, comment) => {
+    if (!user || !db || !post?.id || !comment) return;
+    const can = isAdmin || comment.userId === user.uid;
+    if (!can) {
+      showNotification('You can only delete your own comment.', 'error');
+      return;
+    }
+    if (!window.confirm('Delete this comment?')) return;
+    const comments = (Array.isArray(post.comments) ? post.comments : []).filter((x) => x.id !== comment.id);
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'blogPosts', post.id), { comments });
+      showNotification('Comment deleted.');
+    } catch (err) {
+      console.error(err);
+      showNotification('Could not delete comment.', 'error');
+    }
+  };
+
   const handleDeleteBlog = async (id) => {
     if (!db || !isAdmin) return;
     if (!window.confirm('Delete this media post?')) return;
@@ -3126,13 +3155,12 @@ ${SUPPORT_EMAIL}`;
 
   // -------------------- REVIEWS (only after Delivered) --------------------
   const hasUserReceivedProduct = (productId) => {
-    if (!Array.isArray(orders)) return false;
-    return orders.some(
-      (order) =>
-        order.status === 'Delivered' &&
-        Array.isArray(order.items) &&
-        order.items.some((item) => item.id === productId)
-    );
+    if (!user || !Array.isArray(orders) || !productId) return false;
+    return orders.some((order) => {
+      const st = String(order.status || '').toLowerCase();
+      if (st !== 'delivered') return false;
+      return Array.isArray(order.items) && order.items.some((item) => item.id === productId);
+    });
   };
 
   const submitReview = async (e) => {
@@ -3140,42 +3168,102 @@ ${SUPPORT_EMAIL}`;
     if (!selectedProduct) return;
     if (!user) {
       showNotification('Please sign in to leave a review.', 'error');
+      setProfileModalOpen(true);
       return;
     }
     if (!hasUserReceivedProduct(selectedProduct.id)) {
-      showNotification('Reviews can only be submitted after your order status is Delivered.', 'error');
+      showNotification('Reviews only after your order is marked delivered.', 'error');
       return;
     }
     if (!newReviewComment.trim()) {
-      showNotification('Please enter review comments.', 'error');
+      showNotification('Please write a short review.', 'error');
       return;
     }
-
+    const imgs = String(newReviewImages || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith('http'));
     const reviewObj = {
-      id: Math.random().toString(36).substring(7),
-      userId: userId || 'anon',
-      userName: userName || 'Verified Engineer',
-      rating: Number(newReviewRating),
+      productId: selectedProduct.id,
+      productName: selectedProduct.name || '',
+      userId: user.uid,
+      userEmail: (user.email || '').toLowerCase(),
+      userName: userName || user.email?.split('@')[0] || 'Buyer',
+      rating: Math.min(5, Math.max(1, Number(newReviewRating) || 5)),
       comment: newReviewComment.trim(),
+      images: imgs.slice(0, 5),
+      verified: true,
+      createdAt: new Date().toISOString(),
       date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-      verified: true
+      staffReply: null,
+      staffReplyAt: null
     };
-
-    const productReviews = reviews[selectedProduct.id] || [];
-    const updatedReviewsMap = { ...reviews, [selectedProduct.id]: [reviewObj, ...productReviews] };
-    setReviews(updatedReviewsMap);
-    setNewReviewComment('');
-    showNotification('Verified review submitted successfully.');
-
-    if (db) {
-      try {
-        const reviewsRef = doc(db, 'artifacts', appId, 'public_data', 'reviews');
-        await setDoc(reviewsRef, { map: updatedReviewsMap }, { merge: true });
-      } catch (e) {
-        console.error('Error saving review:', e);
+    try {
+      if (db) {
+        const ref = await addDoc(collection(db, 'artifacts', appId, 'productReviews'), reviewObj);
+        reviewObj.id = ref.id;
+      } else {
+        reviewObj.id = Math.random().toString(36).slice(2, 9);
       }
+      setReviews((prev) => {
+        const list = Array.isArray(prev[selectedProduct.id]) ? prev[selectedProduct.id] : [];
+        return { ...prev, [selectedProduct.id]: [reviewObj, ...list] };
+      });
+      setNewReviewComment('');
+      setNewReviewImages('');
+      showNotification('Verified review submitted.');
+    } catch (err) {
+      console.error(err);
+      showNotification('Could not save review. Check Firestore rules.', 'error');
     }
   };
+
+  const deleteReview = async (rev) => {
+    if (!user || !rev) return;
+    const can = isAdmin || rev.userId === user.uid;
+    if (!can) {
+      showNotification('You can only delete your own review.', 'error');
+      return;
+    }
+    if (!window.confirm('Delete this review?')) return;
+    try {
+      if (db && rev.id) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'productReviews', rev.id));
+      }
+      setReviews((prev) => {
+        const pid = rev.productId || selectedProduct?.id;
+        const list = (prev[pid] || []).filter((r) => r.id !== rev.id);
+        return { ...prev, [pid]: list };
+      });
+      showNotification('Review deleted.');
+    } catch (err) {
+      console.error(err);
+      showNotification('Could not delete review.', 'error');
+    }
+  };
+
+  const submitStaffReply = async (rev) => {
+    if (!isAdmin || !rev?.id) return;
+    const text = (staffReplyDraft[rev.id] || '').trim();
+    if (!text) {
+      showNotification('Write a reply first.', 'error');
+      return;
+    }
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'productReviews', rev.id), {
+        staffReply: text,
+        staffReplyAt: new Date().toISOString(),
+        staffReplyBy: user?.email || 'staff'
+      });
+      setStaffReplyDraft((p) => ({ ...p, [rev.id]: '' }));
+      showNotification('Staff reply posted.');
+    } catch (err) {
+      console.error(err);
+      showNotification('Could not post reply.', 'error');
+    }
+  };
+
+
 
   // -------------------- APPLICATIONS --------------------
   const slugify = (value) =>
@@ -4037,7 +4125,6 @@ return (
                       { tab: 'about', path: '/about', label: 'About' },
                       { tab: 'faq', path: '/faq', label: 'FAQ' },
                       { tab: 'contact', path: '/contact', label: 'Contact' },
-                      { tab: 'devices', path: '/devices', label: 'Devices' },
                       { tab: 'shipping', path: '/shipping', label: 'Shipping & returns' },
                     ].map((item) => (
                       <button
@@ -4146,7 +4233,6 @@ return (
                 { tab: 'forum', path: '/forum', label: 'Forum' },
                 { tab: 'applications', path: '/careers', label: 'Careers' },
                 { tab: 'compare', path: '/compare', label: 'Compare' },
-                { tab: 'devices', path: '/devices', label: 'Devices' },
                 { tab: 'orders', path: '/account/orders', label: `Orders (${orders.length})` },
                 { tab: 'about', path: '/about', label: 'About' },
                 { tab: 'faq', path: '/faq', label: 'FAQ' },
@@ -5086,28 +5172,6 @@ return (
             
             
             
-            {isAdmin && (
-              <section className="bg-zinc-900 border border-violet-500/25 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
-                <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Device profiles (Bluetooth)</h3>
-                <p className="text-xs text-zinc-500">
-                  One shared /devices page. Add a profile per product type (ESP32 Desk Buddy, etc.).
-                  Firmware should accept text commands on the write characteristic (e.g. PAIR:CODE, LED:1).
-                  You do <strong className="text-zinc-300">not</strong> need new website code for each unit — only a profile + matching firmware.
-                </p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  <input value={newDevName} onChange={(e) => setNewDevName(e.target.value)} placeholder="Name e.g. Desk Buddy" className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white" />
-                  <input value={newDevService} onChange={(e) => setNewDevService(e.target.value)} placeholder="Service UUID" className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-mono" />
-                  <input value={newDevWrite} onChange={(e) => setNewDevWrite(e.target.value)} placeholder="Write characteristic UUID" className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-mono sm:col-span-2" />
-                </div>
-                <button type="button" onClick={saveDeviceProfile} className="px-4 py-2 rounded-xl bg-white text-zinc-950 text-xs font-bold">Save profile</button>
-                <ul className="text-xs text-zinc-400 space-y-1">
-                  {deviceProfiles.map((p) => (
-                    <li key={p.id} className="font-mono text-[11px]">{p.name} · {p.id} · svc {String(p.serviceUUID || '').slice(0, 8)}…</li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
             {isAdmin && (
               <section className="bg-zinc-900 border border-amber-500/30 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-3">
                 <h3 className="text-sm font-mono font-bold text-amber-200 uppercase tracking-wider">Go-live checklist</h3>
@@ -6647,9 +6711,23 @@ return (
                     <option value="2">2 Stars</option>
                     <option value="1">1 Star</option>
                   </select>
-                  <textarea rows="3" value={newReviewComment} onChange={(e) => setNewReviewComment(e.target.value)} placeholder="Share your experience..." className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs text-white" />
+                  <div className="flex flex-wrap gap-1">
+                    {[1,2,3,4,5].map((n) => (
+                      <button key={n} type="button" onClick={() => setNewReviewRating(n)} className={`text-lg ${n <= newReviewRating ? 'text-amber-400' : 'text-zinc-600'}`}>★</button>
+                    ))}
+                    <span className="text-xs text-zinc-500 self-center ml-2">{newReviewRating}/5</span>
+                  </div>
+                  <textarea rows="3" value={newReviewComment} onChange={(e) => setNewReviewComment(e.target.value)} placeholder="Share your experience..." className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-sm text-white" />
+                  <input
+                    type="text"
+                    value={newReviewImages}
+                    onChange={(e) => setNewReviewImages(e.target.value)}
+                    placeholder="Image URLs (optional, comma-separated https://…)"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <p className="text-[10px] text-emerald-400/90 font-semibold">✓ Will show as Verified buyer</p>
                   <button type="submit" className="px-5 py-2.5 bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs rounded-xl cursor-pointer">
-                    Submit Review
+                    Submit review
                   </button>
                 </form>
               ) : (
@@ -6664,17 +6742,54 @@ return (
                   <p className="text-xs text-zinc-500 italic">No reviews submitted yet.</p>
                 ) : (
                   reviews[selectedProduct.id].map((rev) => (
-                    <div key={rev.id} className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-white">{rev.userName}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 font-semibold">✓ Verified Buyer</span>
+                    <div key={rev.id} className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800 space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-white">{rev.userName}</span>
+                          {rev.verified !== false && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">✓ Verified buyer</span>
+                          )}
+                          <span className="text-[10px] text-zinc-500">{rev.date || ''}</span>
+                        </div>
+                        {(isAdmin || (user && rev.userId === user.uid)) && (
+                          <button type="button" onClick={() => deleteReview(rev)} className="text-[10px] text-rose-400 font-semibold">Delete</button>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1 text-amber-400 text-xs">
-                        {Array.from({ length: rev.rating || 5 }).map((_, i) => (
-                          <Star key={i} className="w-3 h-3 fill-current" />
+                      <div className="flex items-center gap-0.5 text-amber-400 text-sm">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <span key={i} className={i < (rev.rating || 0) ? 'opacity-100' : 'opacity-25'}>★</span>
                         ))}
                       </div>
-                      <p className="text-xs text-zinc-300">{rev.comment}</p>
+                      <p className="text-sm text-zinc-300 whitespace-pre-wrap">{rev.comment}</p>
+                      {Array.isArray(rev.images) && rev.images.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {rev.images.map((src, i) => (
+                            <a key={i} href={src} target="_blank" rel="noreferrer" className="block w-20 h-20 rounded-lg overflow-hidden border border-zinc-800">
+                              <img src={src} alt="" className="w-full h-full object-cover" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                      {rev.staffReply && (
+                        <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-zinc-300">
+                          <p className="font-bold text-sky-300 mb-1">Zortius staff</p>
+                          <p className="whitespace-pre-wrap">{rev.staffReply}</p>
+                        </div>
+                      )}
+                      {isAdmin && (
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={staffReplyDraft[rev.id] || ''}
+                            onChange={(e) => setStaffReplyDraft((p) => ({ ...p, [rev.id]: e.target.value }))}
+                            placeholder="Staff reply…"
+                            className="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                          />
+                          <button type="button" onClick={() => submitStaffReply(rev)} className="px-3 py-2 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-200 text-xs font-bold">
+                            Reply
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -6724,8 +6839,13 @@ return (
                     <h3 className="text-sm font-bold text-white">Comments</h3>
                     {(post.comments || []).map((cm) => (
                       <div key={cm.id} className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs">
-                        <span className="font-bold text-zinc-200">{cm.userName}</span>
-                        <p className="text-zinc-300 mt-1">{cm.text}</p>
+                        <div className="flex justify-between gap-2 items-start">
+                          <span className="font-bold text-zinc-200">{cm.userName}</span>
+                          {(isAdmin || (user && cm.userId === user.uid)) && (
+                            <button type="button" onClick={() => deleteBlogComment(post, cm)} className="text-[10px] text-rose-400 shrink-0">Delete</button>
+                          )}
+                        </div>
+                        <p className="text-zinc-300 mt-1 whitespace-pre-wrap">{cm.text}</p>
                       </div>
                     ))}
                     {sessionUser ? (
@@ -6914,7 +7034,6 @@ return (
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button type="button" onClick={() => navigateTo('home', '/')} className="px-6 py-3 rounded-full bg-sky-400 text-zinc-950 text-sm font-semibold">Home</button>
               <button type="button" onClick={() => navigateTo('shop', '/shop')} className="px-6 py-3 rounded-full border border-zinc-700 text-white text-sm font-semibold">Shop</button>
-              <button type="button" onClick={() => navigateTo('devices', '/devices')} className="px-6 py-3 rounded-full border border-zinc-700 text-white text-sm font-semibold">Devices</button>
               <button type="button" onClick={() => navigateTo('contact', '/contact')} className="px-6 py-3 rounded-full border border-zinc-700 text-white text-sm font-semibold">Contact</button>
             </div>
           </div>
@@ -7218,83 +7337,6 @@ return (
         {/* ORDERS HISTORY (customer) */}
         
         
-        {activeTab === 'devices' && (
-          <div className="max-w-2xl mx-auto space-y-6">
-            <div>
-              <h1 className="text-3xl font-semibold text-white tracking-tight">Devices</h1>
-              <p className="text-sm text-zinc-400 mt-2">
-                Connect Zortius hardware over Bluetooth (e.g. ESP32 Desk Buddy). Use Chrome or Edge on HTTPS.
-                Pair code is on the device or in the box — one control app for every product profile.
-              </p>
-            </div>
-            {typeof navigator !== "undefined" && !navigator.bluetooth && (
-              <p className="text-xs text-amber-300/90 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-                Web Bluetooth is not available in this browser. Try Chrome/Edge on desktop, or a supported Android Chrome build.
-              </p>
-            )}
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
-              <label className="block text-xs text-zinc-500">Device</label>
-              <select
-                value={selectedDeviceProfileId}
-                onChange={(e) => setSelectedDeviceProfileId(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white"
-              >
-                {deviceProfiles.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}{p.productHint ? ` — ${p.productHint}` : ''}</option>
-                ))}
-              </select>
-              <label className="block text-xs text-zinc-500">Pair code</label>
-              <input
-                value={devicePairCode}
-                onChange={(e) => setDevicePairCode(e.target.value)}
-                placeholder="e.g. ZORT-AB12"
-                className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white uppercase"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={connectBleDevice}
-                  disabled={bleStatus === 'connecting'}
-                  className="px-5 py-2.5 rounded-full bg-sky-400 text-zinc-950 text-sm font-bold disabled:opacity-50"
-                >
-                  {bleStatus === 'connecting' ? 'Connecting…' : bleStatus === 'connected' ? 'Reconnect' : 'Connect Bluetooth'}
-                </button>
-                {bleStatus === 'connected' && (
-                  <button type="button" onClick={disconnectBle} className="px-5 py-2.5 rounded-full border border-zinc-600 text-sm text-zinc-200">
-                    Disconnect
-                  </button>
-                )}
-              </div>
-              <p className="text-[11px] text-zinc-500">Status: <span className="text-zinc-300 font-mono">{bleStatus}</span>
-                {bleDevice?.name ? ` · ${bleDevice.name}` : ''}
-              </p>
-            </div>
-            {bleStatus === 'connected' && (
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-3">
-                <h2 className="text-sm font-bold text-white">Controls</h2>
-                <div className="flex flex-wrap gap-2">
-                  {(deviceProfiles.find((p) => p.id === selectedDeviceProfileId)?.controls || []).map((ctrl) => (
-                    <button
-                      key={ctrl.id}
-                      type="button"
-                      onClick={() => sendBleCommand(ctrl.cmd)}
-                      className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white"
-                    >
-                      {ctrl.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 p-4">
-              <p className="text-[10px] font-bold text-zinc-500 uppercase mb-2">Log</p>
-              <div className="font-mono text-[11px] text-zinc-400 space-y-1 max-h-40 overflow-y-auto">
-                {bleLog.length === 0 ? <p>No activity yet.</p> : bleLog.map((line, i) => <p key={i}>{line}</p>)}
-              </div>
-            </div>
-          </div>
-        )}
-
         {activeTab === 'order-success' && orderSuccess && (
           <div className="max-w-lg mx-auto py-12 sm:py-16 text-center space-y-8">
             <div className="mx-auto w-24 h-24 rounded-full bg-emerald-500/20 border-2 border-emerald-400/50 flex items-center justify-center shadow-[0_0_40px_rgba(52,211,153,0.25)]">
