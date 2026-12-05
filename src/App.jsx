@@ -3985,19 +3985,20 @@ return (
       {/* Header */}
       <header className="sticky top-0 z-40 max-w-[100vw] overflow-x-clip bg-zinc-950/95 backdrop-blur-xl border-b border-zinc-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-[4.25rem] gap-3">
+          {/* 3-column grid keeps logo | nav | actions aligned and centred */}
+          <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-4 h-[4.5rem] sm:h-[5rem]">
             {/* Brand */}
-            <div className="flex items-center gap-2 min-w-0 cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
+            <div className="flex items-center cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
               <img
-                src="/logo.jpg?v=4"
+                src="/logo.jpg?v=5"
                 alt="Zortius"
-                className="h-10 sm:h-11 w-auto max-h-11 max-w-[128px] sm:max-w-[148px] object-contain object-left"
+                className="h-12 sm:h-14 w-auto max-h-14 max-w-[160px] sm:max-w-[180px] object-contain object-left"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
             </div>
 
-            {/* Primary nav — fewer links so nothing overflows */}
-            <nav className="hidden lg:flex items-center gap-4 xl:gap-5 flex-1 justify-center min-w-0">
+            {/* Centre nav */}
+            <nav className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 min-w-0">
               {[
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
@@ -4010,23 +4011,26 @@ return (
                   key={item.tab}
                   type="button"
                   onClick={() => navigateTo(item.tab, item.path)}
-                  className={`relative text-[13px] font-medium tracking-wide transition-colors pb-0.5 shrink-0 ${
-                    activeTab === item.tab ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  className={`relative px-2.5 xl:px-3 py-2 text-sm font-semibold tracking-wide transition-colors rounded-lg shrink-0 ${
+                    activeTab === item.tab ? 'text-white' : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
                   {item.label}
                   {activeTab === item.tab && (
-                    <span className="absolute left-0 right-0 -bottom-1 h-0.5 rounded-full bg-sky-400" />
+                    <span className="absolute left-2.5 right-2.5 -bottom-0.5 h-0.5 rounded-full bg-sky-400" />
                   )}
                 </button>
               ))}
-              {/* More menu */}
-              <div className="relative group">
-                <button type="button" className="text-[13px] font-medium text-zinc-400 hover:text-zinc-200">
+              <div className="relative group flex items-center">
+                <button
+                  type="button"
+                  className="px-2.5 xl:px-3 py-2 text-sm font-semibold text-zinc-400 hover:text-white hover:bg-white/5 rounded-lg inline-flex items-center gap-1"
+                >
                   More
+                  <span className="text-[10px] opacity-70">▾</span>
                 </button>
-                <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50">
-                  <div className="min-w-[10rem] rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl py-1.5">
+                <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition duration-150 absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50">
+                  <div className="min-w-[12rem] rounded-2xl border border-zinc-700 bg-zinc-900/95 backdrop-blur-xl shadow-2xl py-2">
                     {[
                       { tab: 'socials', path: '/socials', label: 'Socials' },
                       { tab: 'compare', path: '/compare', label: 'Compare' },
@@ -4034,6 +4038,7 @@ return (
                       { tab: 'faq', path: '/faq', label: 'FAQ' },
                       { tab: 'contact', path: '/contact', label: 'Contact' },
                       { tab: 'devices', path: '/devices', label: 'Devices' },
+                      { tab: 'shipping', path: '/shipping', label: 'Shipping & returns' },
                     ].map((item) => (
                       <button
                         key={item.tab}
@@ -4042,7 +4047,7 @@ return (
                           if (item.tab === 'contact') { setContactModalOpen(true); return; }
                           navigateTo(item.tab, item.path);
                         }}
-                        className="w-full text-left px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                        className="w-full text-left px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white"
                       >
                         {item.label}
                       </button>
@@ -4052,8 +4057,8 @@ return (
               </div>
             </nav>
 
-            {/* Actions */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Right actions */}
+            <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
               <form
                 className="hidden md:flex items-center"
                 onSubmit={(e) => {
@@ -4066,7 +4071,7 @@ return (
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search products…"
-                  className="w-36 lg:w-44 xl:w-52 bg-zinc-900 border border-zinc-800 rounded-full px-3.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-500/50"
+                  className="w-36 lg:w-44 xl:w-52 bg-zinc-900/90 border border-zinc-700/80 rounded-full px-4 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-500/50"
                   aria-label="Search products"
                 />
               </form>
@@ -4074,7 +4079,7 @@ return (
                 <button
                   type="button"
                   onClick={() => navigateTo('admin', '/admin')}
-                  className="hidden sm:inline-flex px-2 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-[10px] font-black uppercase tracking-wide text-cyan-300"
+                  className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-[11px] font-black uppercase tracking-wide text-cyan-300"
                 >
                   Admin
                 </button>
@@ -4082,29 +4087,29 @@ return (
               <button
                 type="button"
                 onClick={() => setProfileModalOpen(true)}
-                className="flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 pl-1 pr-2.5 py-1 hover:border-zinc-500 transition max-w-[9.5rem] sm:max-w-none"
+                className="flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/90 pl-1.5 pr-3 py-1.5 hover:border-zinc-500 transition"
               >
-                <span className="w-7 h-7 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-300 shrink-0">
-                  <User className="w-3.5 h-3.5" />
+                <span className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-300 shrink-0">
+                  <User className="w-4 h-4" />
                 </span>
-                <span className="hidden sm:flex flex-col items-start min-w-0">
-                  <span className="text-[11px] font-semibold text-white truncate max-w-[6rem]">{userName || (user ? 'Account' : 'Sign in')}</span>
-                  {user && <span className="text-[9px] text-emerald-400 font-medium">Signed in</span>}
+                <span className="hidden sm:flex flex-col items-start min-w-0 leading-tight">
+                  <span className="text-xs font-semibold text-white truncate max-w-[7rem]">{userName || (user ? 'Account' : 'Sign in')}</span>
+                  {user && <span className="text-[10px] text-emerald-400 font-medium">Signed in</span>}
                 </span>
               </button>
-              <button type="button" onClick={() => navigateTo('wishlist', '/wishlist')} className="p-2 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white relative" aria-label="Wishlist">
+              <button type="button" onClick={() => navigateTo('wishlist', '/wishlist')} className="p-2.5 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white" aria-label="Wishlist">
                 <Heart className="w-4 h-4" />
               </button>
-              <button type="button" onClick={() => navigateTo('cart', '/cart')} className="p-2 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white relative" aria-label="Basket">
+              <button type="button" onClick={() => navigateTo('cart', '/cart')} className="p-2.5 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white relative" aria-label="Basket">
                 <ShoppingCart className="w-4 h-4" />
                 {cartItemCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-0.5 rounded-full bg-sky-400 text-zinc-950 text-[9px] font-black flex items-center justify-center">{cartItemCount > 9 ? '9+' : cartItemCount}</span>
+                  <span className="absolute -top-1 -right-1 min-w-[1.15rem] h-[1.15rem] px-0.5 rounded-full bg-sky-400 text-zinc-950 text-[10px] font-black flex items-center justify-center">{cartItemCount > 9 ? '9+' : cartItemCount}</span>
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="lg:hidden p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300"
+                className="lg:hidden p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300"
                 aria-label="Open menu"
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -4113,7 +4118,6 @@ return (
           </div>
         </div>
 
-        {/* Mobile nav */}
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-zinc-800 bg-zinc-950/98 backdrop-blur-xl">
             <nav className="px-4 py-3 flex flex-col gap-0.5 max-h-[70vh] overflow-y-auto">
@@ -4146,6 +4150,7 @@ return (
                 { tab: 'orders', path: '/account/orders', label: `Orders (${orders.length})` },
                 { tab: 'about', path: '/about', label: 'About' },
                 { tab: 'faq', path: '/faq', label: 'FAQ' },
+                { tab: 'shipping', path: '/shipping', label: 'Shipping & returns' },
               ].map((item) => (
                 <button key={item.tab} type="button" onClick={() => navigateTo(item.tab, item.path)} className={`text-left px-4 py-3 rounded-xl text-sm font-medium ${activeTab === item.tab ? 'bg-white/5 text-white' : 'text-zinc-300'}`}>{item.label}</button>
               ))}
@@ -4159,7 +4164,7 @@ return (
       </header>
       {/* Live system status */}
       <div className="border-b border-zinc-900/80 bg-zinc-950">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-3 text-[11px]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 min-w-0 text-zinc-400">
             <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${storeSettings.takingOrders ? 'bg-emerald-400' : 'bg-amber-400'}`} />
             <span className="font-semibold text-zinc-300 shrink-0">{storeSettings.takingOrders ? 'Checkout open' : 'Browse only'}</span>
@@ -4408,7 +4413,7 @@ return (
       )}
 
       {/* MAIN */}
-      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {/* ADMIN */}
         {isAdmin && activeTab === 'admin' && (
           <div className="space-y-10">
