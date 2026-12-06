@@ -177,6 +177,8 @@ export default function App() {
   const [prodName, setProdName] = useState('');
   const [prodPrice, setProdPrice] = useState('');
   const [prodCategory, setProdCategory] = useState('Handhelds');
+  const [productCategories, setProductCategories] = useState(['Handhelds', 'Hardware', 'Accessories', 'Other']);
+  const [newCategoryName, setNewCategoryName] = useState('');
   const [prodImage, setProdImage] = useState('');
   const [prodDesc, setProdDesc] = useState('');
   const [prodColorOption, setProdColorOption] = useState('Dark Anodized, Titanium Silver');
@@ -595,6 +597,9 @@ export default function App() {
           announcement: d.announcement || 'Welcome to Zortius.',
           statusLabel: d.statusLabel || (d.takingOrders === false ? 'Browse only' : 'Shop live')
         });
+        if (Array.isArray(d.productCategories) && d.productCategories.length) {
+          setProductCategories(d.productCategories.filter(Boolean));
+        }
         setAnnouncementDraft(d.announcement || '');
       }
     });
@@ -1200,6 +1205,9 @@ export default function App() {
     const next = { ...storeSettings, ...patch, updatedAt: new Date().toISOString() };
     await setDoc(doc(db, 'artifacts', appId, 'public_data', 'settings'), next, { merge: true });
     setStoreSettings(next);
+    if (Array.isArray(patch.productCategories)) {
+      setProductCategories(patch.productCategories.filter(Boolean));
+    }
     showNotification('Store settings saved.');
   };
 
@@ -2749,7 +2757,7 @@ ${SUPPORT_EMAIL}`;
         botText = data.text;
       } else {
         const reply = getBotReply(text);
-        botText = reply.text + (data.error ? `\n\n(AI note: ${data.error})` : '');
+        botText = reply.text;
         escalate = reply.escalate;
       }
     } catch (_) {
@@ -4074,7 +4082,7 @@ Zortius Team`;
 
   useEffect(() => {
     const titles = {
-      home: 'Zortius — Hardware designed for focus',
+      home: 'Zortius — UK handheld hardware',
       shop: 'Shop — Zortius',
       cart: 'Basket — Zortius',
       wishlist: 'Wishlist — Zortius',
@@ -4097,12 +4105,12 @@ Zortius Team`;
       refunds: 'Refunds — Zortius',
       terms: 'Terms — Zortius'
     };
-    document.title = titles[activeTab] || 'Zortius — Hardware designed for focus';
+    document.title = titles[activeTab] || 'Zortius — UK handheld hardware';
   }, [activeTab]);
   const sessionUser = authReady ? user : null;
 
 return (
-    <div className="min-h-[100dvh] max-w-[100vw] overflow-x-clip bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-sky-400 selection:text-zinc-950">
+    <div className="min-h-[100dvh] max-w-[100vw] overflow-x-clip bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-emerald-400 selection:text-zinc-950">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:text-zinc-950 focus:px-3 focus:py-2 focus:rounded-lg text-sm font-bold">Skip to content</a>
       {/* Toast */}
       {notification && (
@@ -4110,7 +4118,7 @@ return (
           className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-2xl border backdrop-blur-md animate-bounce ${
             notification.type === 'error'
               ? 'bg-rose-950/90 border-rose-500/50 text-rose-200'
-              : 'bg-zinc-900/90 border-cyan-500/50 text-cyan-200'
+              : 'bg-zinc-900/90 border-emerald-500/50 text-cyan-200'
           }`}
         >
           {notification.type === 'error' ? <AlertCircle className="w-5 h-5 text-rose-400" /> : <CheckCircle className="w-5 h-5 text-zinc-100" />}
@@ -4153,7 +4161,7 @@ return (
                 >
                   {item.label}
                   {activeTab === item.tab && (
-                    <span className="absolute left-2.5 right-2.5 -bottom-0.5 h-0.5 rounded-full bg-sky-400" />
+                    <span className="absolute left-2.5 right-2.5 -bottom-0.5 h-0.5 rounded-full bg-emerald-400" />
                   )}
                 </button>
               ))}
@@ -4206,7 +4214,7 @@ return (
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search products…"
-                  className="w-36 lg:w-44 xl:w-52 bg-zinc-900/90 border border-zinc-700/80 rounded-full px-4 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-sky-500/50"
+                  className="w-36 lg:w-44 xl:w-52 bg-zinc-900/90 border border-zinc-700/80 rounded-full px-4 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/50"
                   aria-label="Search products"
                 />
               </form>
@@ -4214,7 +4222,7 @@ return (
                 <button
                   type="button"
                   onClick={() => navigateTo('admin', '/admin')}
-                  className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-[11px] font-black uppercase tracking-wide text-cyan-300"
+                  className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-[11px] font-black uppercase tracking-wide text-emerald-300"
                 >
                   Admin
                 </button>
@@ -4238,7 +4246,7 @@ return (
               <button type="button" onClick={() => navigateTo('cart', '/cart')} className="p-2.5 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white relative" aria-label="Basket">
                 <ShoppingCart className="w-4 h-4" />
                 {cartItemCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[1.15rem] h-[1.15rem] px-0.5 rounded-full bg-sky-400 text-zinc-950 text-[10px] font-black flex items-center justify-center">{cartItemCount > 9 ? '9+' : cartItemCount}</span>
+                  <span className="absolute -top-1 -right-1 min-w-[1.15rem] h-[1.15rem] px-0.5 rounded-full bg-emerald-400 text-zinc-950 text-[10px] font-black flex items-center justify-center">{cartItemCount > 9 ? '9+' : cartItemCount}</span>
                 )}
               </button>
               <button
@@ -4290,7 +4298,7 @@ return (
               ))}
               <button type="button" onClick={() => { setContactModalOpen(true); setMobileMenuOpen(false); }} className="text-left px-4 py-3 rounded-xl text-sm font-medium text-zinc-300">Contact</button>
               {isAdmin && (
-                <button type="button" onClick={() => { setMobileMenuOpen(false); navigateTo('admin', '/admin'); }} className="text-left px-4 py-3 rounded-xl text-sm font-black text-cyan-300 border border-cyan-500/30 bg-cyan-500/10">Admin panel</button>
+                <button type="button" onClick={() => { setMobileMenuOpen(false); navigateTo('admin', '/admin'); }} className="text-left px-4 py-3 rounded-xl text-sm font-black text-emerald-300 border border-emerald-500/30 bg-emerald-500/10">Admin panel</button>
               )}
             </nav>
           </div>
@@ -4346,7 +4354,7 @@ return (
                   required
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
@@ -4356,7 +4364,7 @@ return (
                   required
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
@@ -4366,7 +4374,7 @@ return (
                   required
                   value={contactInquiry}
                   onChange={(e) => setContactInquiry(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <button
@@ -4415,7 +4423,7 @@ return (
             </div>
             <form onSubmit={handleChatSend} className="shrink-0 border-t border-zinc-800 pt-3 space-y-2">
               <div className="flex gap-2">
-                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask about pre-orders, products, careers…" className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-cyan-500" />
+                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask about pre-orders, products, careers…" className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-emerald-500" />
                 <button type="submit" disabled={chatSending} className="px-4 py-2 rounded-xl bg-white text-zinc-950 font-bold text-xs disabled:opacity-50">Send</button>
               </div>
               <p className="text-[10px] text-zinc-500">Say “human” to open a ticket · admin is notified by email</p>
@@ -4432,7 +4440,7 @@ return (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-24 right-5 z-40 w-11 h-11 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 shadow-lg hover:border-cyan-500/40 text-xs font-bold"
+          className="fixed bottom-24 right-5 z-40 w-11 h-11 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 shadow-lg hover:border-emerald-500/40 text-xs font-bold"
           aria-label="Back to top"
         >
           ↑
@@ -4459,9 +4467,9 @@ return (
                 We use <strong className="text-zinc-200">essential</strong> cookies and similar storage so sign-in, security, basket, and preferences work.
                 We do not use advertising trackers or session replay.
                 {' '}
-                <button type="button" className="text-sky-400 underline" onClick={() => navigateTo('cookies', '/cookies')}>Cookie policy</button>
+                <button type="button" className="text-emerald-400 underline" onClick={() => navigateTo('cookies', '/cookies')}>Cookie policy</button>
                 {' · '}
-                <button type="button" className="text-sky-400 underline" onClick={() => navigateTo('privacy', '/privacy')}>Privacy</button>
+                <button type="button" className="text-emerald-400 underline" onClick={() => navigateTo('privacy', '/privacy')}>Privacy</button>
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
@@ -4616,7 +4624,7 @@ return (
                 ))}
               </div>
               <p className="text-[10px] text-zinc-500">OFF hides that area for everyone until you turn it back on.
-              <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 space-y-2">
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-sky-500/5 p-4 space-y-2">
                 <p className="text-xs font-black uppercase tracking-wider text-sky-300">Pre-live checklist</p>
                 <ul className="text-[11px] text-zinc-400 space-y-1 list-disc list-inside">
                   <li>Firestore rules published (likes, stock, forum)</li>
@@ -4666,7 +4674,7 @@ return (
                       onChange={(e) => setNewSectionName(e.target.value)}
                       required
                       placeholder="New section name"
-                      className="min-w-0 flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
+                      className="min-w-0 flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                     />
                     <button className="px-4 py-2.5 rounded-xl bg-white text-zinc-950 font-bold text-sm">Add</button>
                   </form>
@@ -4696,13 +4704,13 @@ return (
                       onChange={(e) => setAppTitle(e.target.value)}
                       required
                       placeholder="Application title (e.g. Head of Marketing)"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                     />
                     <select
                       value={appSection}
                       onChange={(e) => setAppSection(e.target.value)}
                       required
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                     >
                       <option value="">Choose a section…</option>
                       {applicationSections.map((section) => (
@@ -4716,7 +4724,7 @@ return (
                       onChange={(e) => setAppDescription(e.target.value)}
                       rows="2"
                       placeholder="Role description and what you are looking for…"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                     />
                     <div className="rounded-xl border border-zinc-800 p-3 space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -4743,7 +4751,7 @@ return (
                         onChange={(e) => setQuestionDraft(e.target.value)}
                         rows="2"
                         placeholder="Write a question…"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                       />
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <select value={questionType} onChange={(e) => setQuestionType(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-xs text-white">
@@ -4808,7 +4816,7 @@ return (
                             setAppQuestions(application.questions || []);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className="rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 hover:border-cyan-400"
+                          className="rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 hover:border-emerald-400"
                         >
                           Edit
                         </button>
@@ -4934,7 +4942,7 @@ return (
                 <PlusCircle className="w-4 h-4" /> Add / Edit Global Store Products
               </h3>
               <form onSubmit={handleSaveProduct} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <input type="text" placeholder="Product Name" required value={prodName} onChange={(e) => setProdName(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-cyan-500 outline-none" />
+                <input type="text" placeholder="Product Name" required value={prodName} onChange={(e) => setProdName(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500 outline-none" />
                 <input type="number" step="0.01" placeholder="Price (£)" required value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white" />
                 <input type="number" min="0" placeholder="Stock (optional)" value={prodStock} onChange={(e) => setProdStock(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white" />
                 <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer col-span-full">
@@ -4975,10 +4983,80 @@ return (
                   <p className="text-[10px] text-zinc-500">Cart uses the highest package price among items (one shipping charge per order).</p>
                 </div>
                 
-                <input type="text" placeholder="Category" value={prodCategory} onChange={(e) => setProdCategory(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-cyan-500 outline-none" />
-                <input type="url" placeholder="Image URL" value={prodImage} onChange={(e) => setProdImage(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-cyan-500 outline-none md:col-span-2" />
-                <textarea placeholder="Extra image URLs (one per line) — Amazon-style gallery" value={prodImages} onChange={(e) => setProdImages(e.target.value)} rows="3" className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-cyan-500 sm:col-span-2 font-mono text-xs" />
-                <input type="url" placeholder="Product video URL (YouTube / MP4)" value={prodVideo} onChange={(e) => setProdVideo(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-cyan-500 sm:col-span-2" />
+                <div className="space-y-2">
+                  <label className="text-[10px] font-bold uppercase text-zinc-500">Category</label>
+                  <select
+                    value={prodCategory}
+                    onChange={(e) => setProdCategory(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500/50 outline-none"
+                  >
+                    {(Array.isArray(productCategories) ? productCategories : []).map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <input
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="New category name"
+                      className="flex-1 min-w-[8rem] bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const name = newCategoryName.trim();
+                        if (!name) return;
+                        const cats = Array.isArray(productCategories) ? productCategories : [];
+                        if (cats.some((c) => c.toLowerCase() === name.toLowerCase())) {
+                          showNotification('Category already exists', 'error');
+                          return;
+                        }
+                        const next = [...cats, name];
+                        setProductCategories(next);
+                        setProdCategory(name);
+                        setNewCategoryName('');
+                        try {
+                          await saveStoreSettings({ productCategories: next });
+                          showNotification('Category added');
+                        } catch (_) {
+                          showNotification('Saved locally — check admin settings if it does not persist', 'error');
+                        }
+                      }}
+                      className="px-3 py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-xs font-bold"
+                    >
+                      Add category
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Array.isArray(productCategories) ? productCategories : []).map((cat) => (
+                      <span key={cat} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-300">
+                        {cat}
+                        <button
+                          type="button"
+                          title="Remove category"
+                          onClick={async () => {
+                            const cats = Array.isArray(productCategories) ? productCategories : [];
+                            if (cats.length <= 1) {
+                              showNotification('Keep at least one category', 'error');
+                              return;
+                            }
+                            const next = cats.filter((x) => x !== cat);
+                            setProductCategories(next);
+                            if (prodCategory === cat) setProdCategory(next[0]);
+                            await saveStoreSettings({ productCategories: next });
+                          }}
+                          className="text-rose-400 hover:text-rose-300"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <input type="url" placeholder="Image URL" value={prodImage} onChange={(e) => setProdImage(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500 outline-none md:col-span-2" />
+                <textarea placeholder="Extra image URLs (one per line) — Amazon-style gallery" value={prodImages} onChange={(e) => setProdImages(e.target.value)} rows="3" className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-500 sm:col-span-2 font-mono text-xs" />
+                <input type="url" placeholder="Product video URL (YouTube / MP4)" value={prodVideo} onChange={(e) => setProdVideo(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-500 sm:col-span-2" />
                 <div className="sm:col-span-2 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
                   <label className="flex items-center gap-3 text-xs text-zinc-300 cursor-pointer">
                     <input type="checkbox" checked={prodIsPreorder} onChange={(e) => {
@@ -5011,7 +5089,7 @@ return (
                               required
                               value={prodPreorderOpensAt}
                               onChange={(e) => setProdPreorderOpensAt(e.target.value)}
-                              className="bg-zinc-900 border border-sky-500/50 rounded-lg px-3 py-2 text-xs text-white"
+                              className="bg-zinc-900 border border-emerald-500/50 rounded-lg px-3 py-2 text-xs text-white"
                             />
                           </div>
                         )}
@@ -5046,7 +5124,7 @@ return (
                   rows={5}
                   className="sm:col-span-2 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white outline-none font-mono"
                 />
-                <textarea placeholder="Description" value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} rows="2" className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-cyan-500 outline-none md:col-span-3" />
+                <textarea placeholder="Description" value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} rows="2" className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500 outline-none md:col-span-3" />
                 <button type="submit" className="bg-white hover:bg-zinc-200 text-zinc-950 font-bold py-2.5 rounded-xl text-xs md:col-span-3 cursor-pointer">
                   {editingProductId ? 'Update Product' : 'Add Product to Live Store'}
                 </button>
@@ -5211,7 +5289,7 @@ return (
             
             
             {isAdmin && (
-              <section className="bg-zinc-900 border border-sky-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
+              <section className="bg-zinc-900 border border-emerald-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
                 <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Site backup</h3>
                 <p className="text-xs text-zinc-500">Download products, pre-orders, and newsletter data as JSON.</p>
                 <button type="button" onClick={downloadSiteBackup} className="px-4 py-2 rounded-xl bg-zinc-800 border border-zinc-600 text-xs font-bold text-white">Download backup JSON</button>
@@ -5264,10 +5342,10 @@ return (
                             <div className="space-y-1 min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-black text-white font-mono text-sm">{o.id || o.docId}</span>
-                                <button type="button" onClick={() => copyText(o.id || o.docId, 'Order ID copied')} className="text-[10px] text-cyan-400 font-semibold">Copy</button>
+                                <button type="button" onClick={() => copyText(o.id || o.docId, 'Order ID copied')} className="text-[10px] text-orange-400 font-semibold">Copy</button>
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
                                   status === 'delivered' ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10' :
-                                  status === 'shipped' ? 'border-sky-500/40 text-sky-300 bg-sky-500/10' :
+                                  status === 'shipped' ? 'border-emerald-500/40 text-sky-300 bg-sky-500/10' :
                                   status === 'processing' ? 'border-amber-500/40 text-amber-200 bg-amber-500/10' :
                                   status === 'refunded' || status === 'cancelled' ? 'border-rose-500/40 text-rose-300 bg-rose-500/10' :
                                   'border-zinc-600 text-zinc-300'
@@ -5354,13 +5432,13 @@ return (
             )}
 
             {isAdmin && (
-              <section className="bg-zinc-900 border border-sky-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
+              <section className="bg-zinc-900 border border-emerald-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
                 <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Publish newsletter update</h3>
                 <p className="text-xs text-zinc-500">Posts on the Updates page for subscribers. Mention Instagram in the body if you want.</p>
                 <form onSubmit={publishNewsletterEdition} className="space-y-3">
                   <input value={nlEditionTitle} onChange={(e) => setNlEditionTitle(e.target.value)} placeholder="Title" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
                   <textarea value={nlEditionBody} onChange={(e) => setNlEditionBody(e.target.value)} rows={5} placeholder="Body…" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
-                  <button type="submit" disabled={nlSending} className="px-5 py-2.5 rounded-full bg-sky-400 text-zinc-950 text-xs font-bold disabled:opacity-50">
+                  <button type="submit" disabled={nlSending} className="px-5 py-2.5 rounded-full bg-emerald-400 text-zinc-950 text-xs font-bold disabled:opacity-50">
                     {nlSending ? 'Publishing…' : 'Publish to Updates page'}
                   </button>
                 </form>
@@ -5560,7 +5638,7 @@ return (
         {activeTab === 'applications' && (
           <div className="max-w-6xl mx-auto space-y-8">
             <section className="relative overflow-hidden rounded-3xl border border-zinc-700 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/50 p-8 sm:p-12">
-              <div className="absolute -right-12 -top-12 w-64 h-64 rounded-full border border-cyan-400/10" />
+              <div className="absolute -right-12 -top-12 w-64 h-64 rounded-full border border-emerald-400/10" />
               <div className="relative max-w-3xl">
                 {storeSettings.hiringOpen ? (
                   <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300">
@@ -5574,7 +5652,7 @@ return (
                 )}
                 <h1 className="mt-5 text-4xl sm:text-5xl font-black tracking-tight text-white">
                   {storeSettings.hiringOpen ? (
-                    <>We&apos;re hiring at <span className="text-cyan-300">Zortius.</span></>
+                    <>We&apos;re hiring at <span className="text-emerald-300">Zortius.</span></>
                   ) : (
                     <>Careers at <span className="text-zinc-100">Zortius.</span></>
                   )}
@@ -5624,9 +5702,9 @@ return (
                           setSelectedApplication(application);
                           navigateTo('applications', `/careers/${application.slug || application.id}`);
                         }}
-                        className="text-left rounded-2xl border border-zinc-700 bg-zinc-900/70 p-5 hover:border-cyan-500/40 transition"
+                        className="text-left rounded-2xl border border-zinc-700 bg-zinc-900/70 p-5 hover:border-emerald-500/40 transition"
                       >
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-400/90">{application.section || 'Role'}</p>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-orange-400/90">{application.section || 'Role'}</p>
                         <p className="mt-1 font-bold text-white text-lg">{application.title}</p>
                         <p className="mt-2 text-xs text-zinc-400 line-clamp-2">{application.description || 'Click to apply'}</p>
                         <p className="mt-3 text-xs font-semibold text-emerald-400">Apply →</p>
@@ -5655,7 +5733,7 @@ return (
                     {selectedApplication.description || 'Complete the questions below to apply for this opportunity at Zortius.'}
                   </p>
                 </div>
-                <div className="flex gap-3 rounded-xl border border-zinc-700 bg-cyan-500/5 p-4 text-xs text-zinc-300">
+                <div className="flex gap-3 rounded-xl border border-zinc-700 bg-emerald-500/5 p-4 text-xs text-zinc-300">
                   <Shield className="w-5 h-5 shrink-0 text-zinc-200" />
                   <p>Your answers are shared with the Zortius team for application review. You will receive an email confirmation after submitting.</p>
                 </div>
@@ -5676,7 +5754,7 @@ return (
                           value={applicationAnswers[q.id] || ''}
                           onChange={(e) => setApplicationAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
                           placeholder="Write your answer…"
-                          className="w-full resize-y rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-cyan-500"
+                          className="w-full resize-y rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-emerald-500"
                         />
                       ) : (
                         <input
@@ -5685,14 +5763,14 @@ return (
                           value={applicationAnswers[q.id] || ''}
                           onChange={(e) => setApplicationAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
                           placeholder="Your answer…"
-                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-cyan-500"
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-emerald-500"
                         />
                       )}
                     </div>
                   ))}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <p className="text-xs text-zinc-500">Signed in as {user?.email || 'not signed in'}. You must sign in to submit.</p>
-                    <button disabled={applicationSubmitting} className="rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 px-6 py-3.5 text-sm font-black text-zinc-950">
+                    <button disabled={applicationSubmitting} className="rounded-xl bg-emerald-500 hover:bg-cyan-400 disabled:opacity-60 px-6 py-3.5 text-sm font-black text-zinc-950">
                       {applicationSubmitting ? 'Submitting…' : 'Submit application →'}
                     </button>
                   </div>
@@ -5735,7 +5813,7 @@ return (
                                     setApplicationAnswers({});
                                     navigateTo('applications', `/careers/${a.slug || a.id}`);
                                   }}
-                                  className="flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-black text-zinc-950 group-hover:bg-cyan-400"
+                                  className="flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-black text-zinc-950 group-hover:bg-cyan-400"
                                 >
                                   View & apply <ArrowRight className="w-4 h-4" />
                                 </button>
@@ -5812,8 +5890,8 @@ return (
                     UK-first launch. Pre-order interest is open on selected products; full checkout arrives when manufacturing is ready. We publish schedules on the site and in Updates.
                   </p>
                   <p>
-                    Follow builds and announcements on our <button type="button" onClick={() => navigateTo('socials', '/socials')} className="text-sky-400 hover:underline">socials</button>,
-                    or join <button type="button" onClick={() => navigateTo('newsletter', '/newsletter')} className="text-sky-400 hover:underline">Updates</button>.
+                    Follow builds and announcements on our <button type="button" onClick={() => navigateTo('socials', '/socials')} className="text-emerald-400 hover:underline">socials</button>,
+                    or join <button type="button" onClick={() => navigateTo('newsletter', '/newsletter')} className="text-emerald-400 hover:underline">Updates</button>.
                     Support: {SUPPORT_EMAIL}
                   </p>
                 </div>
@@ -5882,7 +5960,7 @@ return (
                   Tap Accept essential on the banner, or clear site data in your browser anytime. Questions: {SUPPORT_EMAIL}</p>
                   <button
                     type="button"
-                    className="text-sky-400 text-xs font-semibold underline"
+                    className="text-emerald-400 text-xs font-semibold underline"
                     onClick={() => {
                       try {
                         localStorage.removeItem('zortius_cookie_consent');
@@ -5946,7 +6024,7 @@ return (
               {activeTab === 'account' && (
                 <div className="mt-5 space-y-3">
                   <p className="text-zinc-300">{sessionUser ? `Signed in as ${user.email}` : 'Sign in to manage your account and applications.'}</p>
-                  <button onClick={() => setProfileModalOpen(true)} className="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-black text-zinc-950">
+                  <button onClick={() => setProfileModalOpen(true)} className="rounded-xl bg-emerald-500 px-5 py-3 text-sm font-black text-zinc-950">
                     {sessionUser ? 'Account settings' : 'Sign in / create account'}
                   </button>
                 </div>
@@ -5958,7 +6036,7 @@ return (
                     {SUPPORT_EMAIL}
                   </a>
                   <div>
-                    <button onClick={() => setContactModalOpen(true)} className="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-black text-zinc-950">
+                    <button onClick={() => setContactModalOpen(true)} className="rounded-xl bg-emerald-500 px-5 py-3 text-sm font-black text-zinc-950">
                       Open contact form
                     </button>
                   </div>
@@ -6035,7 +6113,7 @@ return (
                             <button
                               type="button"
                               onClick={() => openProduct(spotlight)}
-                              className="px-8 py-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm transition"
+                              className="px-8 py-3.5 rounded-full bg-emerald-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm transition"
                             >
                               {av.mode === 'preorder_open' ? 'Pre-order' : 'View details'}
                             </button>
@@ -6075,7 +6153,7 @@ return (
                                 type="button"
                                 onClick={() => openProduct(p)}
                                 className={`flex-shrink-0 flex items-center gap-3 rounded-2xl border px-3 py-2 text-left transition ${
-                                  p.id === spotlight.id ? 'border-sky-500/50 bg-zinc-900' : 'border-zinc-800 hover:border-zinc-600 bg-zinc-950'
+                                  p.id === spotlight.id ? 'border-emerald-500/50 bg-zinc-900' : 'border-zinc-800 hover:border-zinc-600 bg-zinc-950'
                                 }`}
                               >
                                 <img src={p.image} alt="" className="w-12 h-12 rounded-xl object-cover bg-zinc-900" />
@@ -6104,7 +6182,7 @@ return (
                         Products in the catalog only — clear pricing, pre-orders, and status. Honest listings.
                       </p>
                       <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-                        <button type="button" onClick={() => navigateTo('shop', '/shop')} className="w-full sm:w-auto px-9 py-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm transition">
+                        <button type="button" onClick={() => navigateTo('shop', '/shop')} className="w-full sm:w-auto px-9 py-3.5 rounded-full bg-emerald-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm transition">
                           Browse collection
                         </button>
                         <button type="button" onClick={() => navigateTo('compare', '/compare')} className="w-full sm:w-auto px-9 py-3.5 rounded-full border border-zinc-700 text-white font-semibold text-sm hover:bg-zinc-900 transition">
@@ -6217,13 +6295,13 @@ return (
             </section>
 
             {/* Pre-order strip */}
-            <section className="rounded-[1.5rem] border border-zinc-700 bg-cyan-500/5 px-6 py-8 sm:px-10 flex flex-col lg:flex-row lg:items-center gap-6">
+            <section className="rounded-[1.5rem] border border-zinc-700 bg-emerald-500/5 px-6 py-8 sm:px-10 flex flex-col lg:flex-row lg:items-center gap-6">
               <div className="flex-1">
                 <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">Pre-order interest</h2>
                 <p className="mt-2 text-sm sm:text-base text-zinc-400 leading-relaxed">We are not processing payments yet. Register your interest and we will notify you when pre-orders open.</p>
               </div>
               <form onSubmit={(e) => { e.preventDefault(); handlePreorder(null); }} className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto lg:min-w-0 lg:max-w-md w-full">
-                <input type="email" required value={waitlistEmail} onChange={(e) => setWaitlistEmail(e.target.value)} placeholder="Email address" className="flex-1 rounded-full bg-zinc-950 border border-zinc-700 px-5 py-3 text-sm text-white outline-none focus:border-cyan-500" />
+                <input type="email" required value={waitlistEmail} onChange={(e) => setWaitlistEmail(e.target.value)} placeholder="Email address" className="flex-1 rounded-full bg-zinc-950 border border-zinc-700 px-5 py-3 text-sm text-white outline-none focus:border-emerald-500" />
                 <button type="submit" disabled={waitlistSubmitting} className="rounded-full bg-white text-zinc-950 font-semibold text-sm px-6 py-3 hover:bg-slate-100 disabled:opacity-60 whitespace-nowrap">
                   {waitlistSubmitting ? 'Saving…' : 'Notify me'}
                 </button>
@@ -6311,12 +6389,12 @@ return (
                     value={waitlistEmail}
                     onChange={(e) => setWaitlistEmail(e.target.value)}
                     placeholder="you@email.com"
-                    className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
+                    className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
                   />
                   <button
                     type="submit"
                     disabled={waitlistSubmitting}
-                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-zinc-950 font-bold text-sm whitespace-nowrap"
+                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-cyan-400 disabled:opacity-60 text-zinc-950 font-bold text-sm whitespace-nowrap"
                   >
                     {waitlistSubmitting ? 'Saving…' : 'Join pre-order list'}
                   </button>
@@ -6326,7 +6404,7 @@ return (
 
             <div className="space-y-4 bg-zinc-900/60 p-4 rounded-2xl border border-zinc-800">
               <div className="flex flex-wrap gap-2">
-                {['All', 'Handhelds', 'Hardware', 'Accessories', 'Other'].map((cat) => (
+                {['All', ...(Array.isArray(productCategories) ? productCategories : [])].map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
@@ -6345,13 +6423,13 @@ return (
                   placeholder="Search catalog items, specs..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <select
                 value={shopSort}
                 onChange={(e) => setShopSort(e.target.value)}
-                className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500"
+                className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500"
                 aria-label="Sort products"
               >
                 <option value="featured">Sort: Featured</option>
@@ -6387,7 +6465,7 @@ return (
                 <p className="text-lg font-semibold text-white">Nothing listed right now</p>
                 <p className="text-sm text-zinc-400">Pre-order windows and products appear here when published.</p>
                 <div className="flex flex-wrap gap-2 justify-center pt-2">
-                  <button type="button" onClick={() => navigateTo('newsletter', '/newsletter')} className="px-4 py-2 rounded-full bg-sky-400 text-zinc-950 text-xs font-bold">Updates</button>
+                  <button type="button" onClick={() => navigateTo('newsletter', '/newsletter')} className="px-4 py-2 rounded-full bg-emerald-400 text-zinc-950 text-xs font-bold">Updates</button>
                   <button type="button" onClick={() => navigateTo('socials', '/socials')} className="px-4 py-2 rounded-full border border-zinc-700 text-xs text-white font-semibold">Socials</button>
                 </div>
               </div>
@@ -6535,7 +6613,7 @@ return (
                       key={src + i}
                       type="button"
                       onClick={() => setProductGalleryIndex(i)}
-                      className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border ${productGalleryIndex === i ? 'border-cyan-400 ring-1 ring-cyan-400' : 'border-zinc-800'}`}
+                      className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border ${productGalleryIndex === i ? 'border-emerald-400 ring-1 ring-cyan-400' : 'border-zinc-800'}`}
                     >
                       <img src={src} alt="" className="w-full h-full object-cover" />
                     </button>
@@ -6544,7 +6622,7 @@ return (
                     <button
                       type="button"
                       onClick={() => setProductGalleryIndex(-1)}
-                      className={`shrink-0 w-16 h-16 rounded-lg border flex items-center justify-center text-[10px] font-bold ${productGalleryIndex === -1 ? 'border-cyan-400 text-zinc-200' : 'border-zinc-800 text-zinc-400'}`}
+                      className={`shrink-0 w-16 h-16 rounded-lg border flex items-center justify-center text-[10px] font-bold ${productGalleryIndex === -1 ? 'border-emerald-400 text-zinc-200' : 'border-zinc-800 text-zinc-400'}`}
                     >
                       VIDEO
                     </button>
@@ -6556,9 +6634,22 @@ return (
                 <div>
                   <span className="px-3 py-1 rounded-full bg-zinc-800 border border-zinc-600 text-zinc-100 text-xs font-semibold">{renderSafe(selectedProduct.category)}</span>
                   <h1 className="text-2xl sm:text-4xl font-extrabold text-white mt-3 mb-2">{renderSafe(selectedProduct.name)}</h1>
-                  <div className="flex items-center gap-2 text-amber-400 text-sm mb-4">
-                    <Star className="w-4 h-4 fill-current" />
-                    <span className="font-bold text-white">{renderSafe(selectedProduct.rating)}</span>
+                  <div className="flex items-center gap-2 text-sm mb-4">
+                    {(() => {
+                      const list = reviews[selectedProduct.id] || [];
+                      const n = list.length;
+                      if (!n) {
+                        return <span className="text-zinc-500 font-medium">Reviews (N/A)</span>;
+                      }
+                      const avg = list.reduce((s, r) => s + (Number(r.rating) || 0), 0) / n;
+                      return (
+                        <span className="flex items-center gap-1.5 text-amber-400">
+                          <Star className="w-4 h-4 fill-current" />
+                          <span className="font-bold text-white">{avg.toFixed(1)}</span>
+                          <span className="text-zinc-500">({n})</span>
+                        </span>
+                      );
+                    })()}
                   </div>
                   <p className="text-sm text-zinc-300 leading-relaxed mb-6">{renderSafe(selectedProduct.description)}</p>
 
@@ -6581,7 +6672,7 @@ return (
                             key={idx}
                             onClick={() => setSelectedColor(col)}
                             className={`px-3 py-1.5 rounded-xl text-xs font-mono transition cursor-pointer ${
-                              selectedColor === col ? 'bg-white text-zinc-950 font-bold' : 'bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-cyan-500/50'
+                              selectedColor === col ? 'bg-white text-zinc-950 font-bold' : 'bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-emerald-500/50'
                             }`}
                           >
                             {col}
@@ -6613,7 +6704,7 @@ return (
                               }}
                               className={`px-3 py-1.5 rounded-xl text-xs font-mono transition cursor-pointer ${
                                 isOn
-                                  ? 'bg-sky-400 text-zinc-950 font-bold'
+                                  ? 'bg-emerald-400 text-zinc-950 font-bold'
                                   : 'bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-zinc-600'
                               }`}
                             >
@@ -6667,12 +6758,12 @@ return (
                                   type="button"
                                   onClick={() => addToCart(selectedProduct)}
                                   disabled={st !== null && inBasket >= st}
-                                  className="px-6 py-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="px-6 py-3.5 rounded-full bg-emerald-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                   <ShoppingCart className="w-4 h-4" />
                                   {st !== null && inBasket >= st ? 'Max in basket' : 'Add to basket'}
                                 </button>
-                                <button type="button" onClick={() => shareProduct(selectedProduct)} className="px-4 py-3.5 rounded-full border border-zinc-700 text-zinc-200 text-sm font-semibold hover:border-cyan-500/40">
+                                <button type="button" onClick={() => shareProduct(selectedProduct)} className="px-4 py-3.5 rounded-full border border-zinc-700 text-zinc-200 text-sm font-semibold hover:border-emerald-500/40">
                                   Share
                                 </button>
                                 <button type="button" onClick={() => copyText(`${window.location.origin}/shop/${selectedProduct.slug || selectedProduct.id}`, 'Link copied')} className="px-4 py-3.5 rounded-full border border-zinc-800 text-zinc-400 text-sm hover:text-zinc-200">
@@ -6848,7 +6939,7 @@ return (
                         </div>
                       )}
                       {rev.staffReply && (
-                        <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-zinc-300">
+                        <div className="rounded-xl border border-emerald-500/20 bg-sky-500/5 p-3 text-xs text-zinc-300">
                           <p className="font-bold text-sky-300 mb-1">Zortius staff</p>
                           <p className="whitespace-pre-wrap">{rev.staffReply}</p>
                         </div>
@@ -6862,7 +6953,7 @@ return (
                             placeholder="Staff reply…"
                             className="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                           />
-                          <button type="button" onClick={() => submitStaffReply(rev)} className="px-3 py-2 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-200 text-xs font-bold">
+                          <button type="button" onClick={() => submitStaffReply(rev)} className="px-3 py-2 rounded-lg bg-sky-500/20 border border-emerald-500/40 text-sky-200 text-xs font-bold">
                             Reply
                           </button>
                         </div>
@@ -6902,11 +6993,11 @@ return (
                     onClick={() => handleLikeBlog(post)}
                     className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold transition ${
                       userLikedPost(post)
-                        ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
-                        : 'border-zinc-700 text-zinc-200 hover:border-cyan-500/50'
+                        ? 'border-emerald-400/60 bg-emerald-500/15 text-cyan-200'
+                        : 'border-zinc-700 text-zinc-200 hover:border-emerald-500/50'
                     }`}
                   >
-                    <ThumbsUp className={`w-3.5 h-3.5 ${userLikedPost(post) ? 'text-cyan-300 fill-cyan-300/30' : 'text-zinc-100'}`} />
+                    <ThumbsUp className={`w-3.5 h-3.5 ${userLikedPost(post) ? 'text-emerald-300 fill-cyan-300/30' : 'text-zinc-100'}`} />
                     {userLikedPost(post) ? 'Liked' : 'Like'} · {(post.likes || []).length}
                     {!user ? ' (sign in)' : ''}
                   </button>
@@ -7109,7 +7200,7 @@ return (
             <h1 className="text-3xl sm:text-4xl font-semibold text-white tracking-tight">This page doesn’t exist.</h1>
             <p className="text-sm text-zinc-400">The link may be old, or the product is no longer listed.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button type="button" onClick={() => navigateTo('home', '/')} className="px-6 py-3 rounded-full bg-sky-400 text-zinc-950 text-sm font-semibold">Home</button>
+              <button type="button" onClick={() => navigateTo('home', '/')} className="px-6 py-3 rounded-full bg-emerald-400 text-zinc-950 text-sm font-semibold">Home</button>
               <button type="button" onClick={() => navigateTo('shop', '/shop')} className="px-6 py-3 rounded-full border border-zinc-700 text-white text-sm font-semibold">Shop</button>
               <button type="button" onClick={() => navigateTo('contact', '/contact')} className="px-6 py-3 rounded-full border border-zinc-700 text-white text-sm font-semibold">Contact</button>
             </div>
@@ -7138,12 +7229,12 @@ return (
                     <p className="text-sm font-semibold text-white">{s.label}</p>
                     <p className="text-xs text-zinc-500 mt-0.5">{s.handle}</p>
                   </div>
-                  <span className="text-xs text-sky-400 font-medium">Open →</span>
+                  <span className="text-xs text-emerald-400 font-medium">Open →</span>
                 </a>
               ))}
             </div>
             <p className="text-xs text-zinc-600">
-              Prefer email? <button type="button" onClick={() => navigateTo('newsletter', '/newsletter')} className="text-sky-400 hover:underline">Join Updates</button>
+              Prefer email? <button type="button" onClick={() => navigateTo('newsletter', '/newsletter')} className="text-emerald-400 hover:underline">Join Updates</button>
               {' · '}
               <button type="button" onClick={() => navigateTo('unsubscribe', '/unsubscribe')} className="text-zinc-500 hover:underline">Unsubscribe</button>
             </p>
@@ -7161,7 +7252,7 @@ return (
                   <button type="submit" disabled={newsletterBusy} className="px-5 py-2.5 rounded-xl bg-white text-zinc-950 text-sm font-bold disabled:opacity-50">{newsletterBusy ? 'Joining…' : 'Join updates'}</button>
                 </form>
                 {user && (
-                  <button type="button" className="text-xs text-sky-400 underline" onClick={() => {
+                  <button type="button" className="text-xs text-emerald-400 underline" onClick={() => {
                     const em = (user.email || '').toLowerCase();
                     if (newsletters.some((n) => (n.email || '').toLowerCase() === em)) {
                       setNewsletterSubscribed(true);
@@ -7196,7 +7287,7 @@ return (
             {!newsletterSubscribed && !isAdmin && (
               <form onSubmit={handleNewsletterSignup} className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 flex flex-col sm:flex-row gap-3">
                 <input type="email" value={newsletterEmail} onChange={(e) => setNewsletterEmail(e.target.value)} placeholder="Join to unlock Updates" className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-white" />
-                <button type="submit" disabled={newsletterBusy} className="px-5 py-2.5 rounded-full bg-sky-400 text-zinc-950 text-xs font-bold">Join</button>
+                <button type="submit" disabled={newsletterBusy} className="px-5 py-2.5 rounded-full bg-emerald-400 text-zinc-950 text-xs font-bold">Join</button>
               </form>
             )}
 
@@ -7250,7 +7341,7 @@ return (
             {unsubDone ? (
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6 space-y-3">
                 <p className="text-sm text-emerald-300 font-semibold">You are unsubscribed.</p>
-                <button type="button" onClick={() => navigateTo('home', '/')} className="text-xs text-sky-400">Back to home</button>
+                <button type="button" onClick={() => navigateTo('home', '/')} className="text-xs text-emerald-400">Back to home</button>
               </div>
             ) : (
               <form onSubmit={handleUnsubscribe} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-4">
@@ -7469,7 +7560,7 @@ return (
               <button
                 type="button"
                 onClick={() => { setActiveTab('orders'); window.history.pushState({}, '', '/account/orders'); }}
-                className="px-6 py-3 rounded-full bg-sky-400 text-zinc-950 text-sm font-bold"
+                className="px-6 py-3 rounded-full bg-emerald-400 text-zinc-950 text-sm font-bold"
               >
                 View order status
               </button>
@@ -7487,7 +7578,7 @@ return (
         {activeTab === 'order-success' && !orderSuccess && (
           <div className="max-w-md mx-auto py-16 text-center space-y-4">
             <p className="text-zinc-400 text-sm">No recent order on this device.</p>
-            <button type="button" onClick={() => navigateTo('orders', '/account/orders')} className="text-sky-400 text-sm font-semibold">Go to Order History</button>
+            <button type="button" onClick={() => navigateTo('orders', '/account/orders')} className="text-emerald-400 text-sm font-semibold">Go to Order History</button>
           </div>
         )}
 
@@ -7510,7 +7601,7 @@ return (
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-base font-black text-white font-mono">{renderSafe(order.id)}</span>
-                          <button type="button" onClick={() => copyText(order.id || order.docId, 'Order ID copied')} className="text-[10px] text-cyan-400 hover:text-cyan-300 font-semibold">Copy ID</button>
+                          <button type="button" onClick={() => copyText(order.id || order.docId, 'Order ID copied')} className="text-[10px] text-orange-400 hover:text-emerald-300 font-semibold">Copy ID</button>
                           <span
                             className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${
                               order.status === 'Delivered'
@@ -7651,14 +7742,14 @@ return (
                 />
                 <p className="text-[11px] text-zinc-500 leading-relaxed">
                   UK only. Shipping shown above. By paying you agree to our{' '}
-                  <button type="button" className="text-sky-400 underline" onClick={() => { setCheckoutModalOpen(false); navigateTo('terms', '/terms'); }}>Terms</button>
+                  <button type="button" className="text-emerald-400 underline" onClick={() => { setCheckoutModalOpen(false); navigateTo('terms', '/terms'); }}>Terms</button>
                   {' · '}
-                  <button type="button" className="text-sky-400 underline" onClick={() => { setCheckoutModalOpen(false); navigateTo('refunds', '/refunds'); }}>Refunds</button>
+                  <button type="button" className="text-emerald-400 underline" onClick={() => { setCheckoutModalOpen(false); navigateTo('refunds', '/refunds'); }}>Refunds</button>
                   {' · '}
-                  <button type="button" className="text-sky-400 underline" onClick={() => { setCheckoutModalOpen(false); navigateTo('privacy', '/privacy'); }}>Privacy</button>.
+                  <button type="button" className="text-emerald-400 underline" onClick={() => { setCheckoutModalOpen(false); navigateTo('privacy', '/privacy'); }}>Privacy</button>.
                   Card details are entered on Stripe — not stored on this site.
                 </p>
-                <button type="submit" disabled={isProcessingPayment} className="w-full py-3.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-zinc-950 font-bold text-sm disabled:opacity-50">
+                <button type="submit" disabled={isProcessingPayment} className="w-full py-3.5 rounded-xl bg-emerald-400 hover:bg-sky-300 text-zinc-950 font-bold text-sm disabled:opacity-50">
                   {isProcessingPayment ? 'Redirecting…' : 'Continue to payment'}
                 </button>
               </form>
@@ -7704,23 +7795,23 @@ return (
                   <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Profile details</p>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-400 mb-1">Display name</label>
-                    <input type="text" value={userName} onChange={(e) => setUserName(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+                    <input type="text" value={userName} onChange={(e) => setUserName(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-400 mb-1">Phone</label>
-                    <input type="tel" value={profilePhone} onChange={(e) => setProfilePhone(e.target.value)} placeholder="+44…" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+                    <input type="tel" value={profilePhone} onChange={(e) => setProfilePhone(e.target.value)} placeholder="+44…" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-400 mb-1">Company / school</label>
-                    <input type="text" value={profileCompany} onChange={(e) => setProfileCompany(e.target.value)} placeholder="Optional" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+                    <input type="text" value={profileCompany} onChange={(e) => setProfileCompany(e.target.value)} placeholder="Optional" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-400 mb-1">Location</label>
-                    <input type="text" value={profileLocation} onChange={(e) => setProfileLocation(e.target.value)} placeholder="City, country" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+                    <input type="text" value={profileLocation} onChange={(e) => setProfileLocation(e.target.value)} placeholder="City, country" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-400 mb-1">Bio</label>
-                    <textarea rows="2" value={profileBio} onChange={(e) => setProfileBio(e.target.value)} placeholder="Short intro…" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+                    <textarea rows="2" value={profileBio} onChange={(e) => setProfileBio(e.target.value)} placeholder="Short intro…" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
                   </div>
                   <button
                     type="button"
@@ -7758,7 +7849,7 @@ return (
                     <button
                       type="button"
                       onClick={() => { setProfileModalOpen(false); navigateTo('admin', '/admin'); }}
-                      className="w-full text-left px-4 py-3 rounded-xl bg-cyan-500/10 border border-cyan-500/40 text-sm text-cyan-200 font-bold"
+                      className="w-full text-left px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-sm text-emerald-200 font-bold"
                     >
                       {isFullAdmin ? 'Open admin panel' : 'Open admin (limited)'}
                     </button>
@@ -7787,16 +7878,13 @@ return (
                         value={verifyCode}
                         onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         placeholder="000000"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-center text-2xl tracking-[0.4em] font-mono text-white focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-center text-2xl tracking-[0.4em] font-mono text-white focus:outline-none focus:border-emerald-500"
                       />
                       {authError && <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">{authError}</div>}
                       <button type="submit" disabled={authSubmitting} className="w-full py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-sm disabled:opacity-60">
                         {authSubmitting ? 'Checking…' : 'Verify email'}
                       </button>
                       <button type="button" disabled={authSubmitting} onClick={handleResendVerifyCode} className="w-full text-xs text-zinc-100 hover:text-zinc-200">
-                        Resend code
-                      </button>
-                      <button type="button" onClick={handleResendVerifyCode} className="w-full text-xs text-zinc-100 hover:text-zinc-200" disabled={authSubmitting}>
                         Resend code
                       </button>
                       <button
@@ -7830,12 +7918,12 @@ return (
                 <form onSubmit={authMode === 'login' ? handleEmailSignIn : handleEmailSignUp} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-zinc-400 mb-1">Email</label>
-                    <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+                    <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-400 mb-1">Password</label>
                     <div className="relative">
-                      <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500 pr-10" />
+                      <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 pr-10" />
                       <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white">
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -7881,7 +7969,7 @@ return (
                       </div>
                     ) : (
                       <form onSubmit={handleForgotPassword} className="space-y-3">
-                        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Account email" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500" />
+                        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Account email" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
                         {authError && <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">{authError}</div>}
                         <button type="submit" disabled={authSubmitting} className="w-full py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-sm disabled:opacity-60">
                           {authSubmitting ? 'Sending…' : 'Send reset email'}
