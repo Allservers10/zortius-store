@@ -176,7 +176,7 @@ export default function App() {
   const [editingProductId, setEditingProductId] = useState(null);
   const [prodName, setProdName] = useState('');
   const [prodPrice, setProdPrice] = useState('');
-  const [prodCategory, setProdCategory] = useState('Workstations');
+  const [prodCategory, setProdCategory] = useState('Handhelds');
   const [prodImage, setProdImage] = useState('');
   const [prodDesc, setProdDesc] = useState('');
   const [prodColorOption, setProdColorOption] = useState('Dark Anodized, Titanium Silver');
@@ -2681,14 +2681,29 @@ ${SUPPORT_EMAIL}`;
         escalate: false
       };
     }
-    if (/spec|compare|workstation|monitor|keyboard|desktop/.test(q)) {
+    if (/\b(pc|pcs|computer|computers|workstation|workstations|custom build|gaming pc|desktop pc|laptop)\b/.test(q)) {
       return {
-        text: 'Open Shop for specs, or Compare for side-by-side. Tell me a product name for live availability (open / closed / stock).',
+        text: 'We do not sell PCs, workstations, or custom computer builds. Zortius only sells the products listed in the Shop catalog (for example handheld systems and related hardware). Open Shop to see what is available.',
+        escalate: false
+      };
+    }
+    if (/spec|compare|what do you sell|catalog|catalogue/.test(q)) {
+      const names = products.filter((p) => getProductAvailability(p).showInShop !== false).map((p) => p.name).filter(Boolean).slice(0, 12);
+      return {
+        text: names.length
+          ? `We only sell what is in the catalog right now: ${names.join(', ')}. Ask a product name for price, stock, or pre-order status.`
+          : 'Open Shop for the live catalog. I only answer from products loaded on the site — I will not invent items.',
+        escalate: false
+      };
+    }
+    if (/who are you|what is zortius|about zortius/.test(q)) {
+      return {
+        text: 'Zortius is a UK hardware shop (zortius.com). We sell the products listed in Shop only — not PCs or custom workstations. Support: ' + SUPPORT_EMAIL + '.',
         escalate: false
       };
     }
     return {
-      text: "Try a product name, stock, pre-order, careers, password, or say 'human' for the team.",
+      text: "Ask a product name from the Shop, or about stock, pre-orders, shipping, careers, or accounts. Say 'human' for the team. I only use the live catalog — I will not invent products.",
       escalate: false
     };
   };
@@ -2704,10 +2719,26 @@ ${SUPPORT_EMAIL}`;
     let escalate = false;
     try {
       const productCtx = products
-        .slice(0, 20)
         .map((p) => describeProductForBot(p))
+        .filter(Boolean)
         .join('\n');
-      const context = `Store: ${storeSettings.statusLabel}. Announcement: ${storeSettings.announcement}. Checkout ON: ${storeSettings.takingOrders !== false}. Hiring: ${!!storeSettings.hiringOpen}. Forum: ${storeSettings.forumOpen !== false}. Blog: ${storeSettings.blogOpen !== false}.\nProducts (include closed/sold out):\n${productCtx}`;
+      const context =
+        'You are Zortius support on zortius.com. STRICT: Only discuss products in LIVE CATALOG below. Never invent PCs, workstations, custom builds, servers, or products not listed. If asked about something not listed, say we only sell items in the catalog. UK shop. Support: ' +
+        SUPPORT_EMAIL +
+        '. Admissions: ' +
+        ADMISSIONS_EMAIL +
+        '. General: ' +
+        HELLO_EMAIL +
+        '.\nStore: ' +
+        (storeSettings.statusLabel || '') +
+        '. Announcement: ' +
+        (storeSettings.announcement || 'none') +
+        '. Checkout open: ' +
+        String(storeSettings.takingOrders !== false) +
+        '. Hiring: ' +
+        String(!!storeSettings.hiringOpen) +
+        '.\nLIVE CATALOG:\n' +
+        (productCtx || '(no products loaded)');
       const res = await fetch('/api/ai-support', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -3199,19 +3230,36 @@ ${SUPPORT_EMAIL}`;
       staffReplyAt: null
     };
     try {
+      const existingList = Array.isArray(reviews[selectedProduct.id]) ? reviews[selectedProduct.id] : [];
+      const existing = existingList.find((r) => r.userId === user.uid);
       if (db) {
-        const ref = await addDoc(collection(db, 'artifacts', appId, 'productReviews'), reviewObj);
-        reviewObj.id = ref.id;
+        if (existing?.id) {
+          await updateDoc(doc(db, 'artifacts', appId, 'productReviews', existing.id), {
+            rating: reviewObj.rating,
+            comment: reviewObj.comment,
+            images: reviewObj.images,
+            verified: true,
+            updatedAt: new Date().toISOString(),
+            date: reviewObj.date
+          });
+          reviewObj.id = existing.id;
+          showNotification('Your review was updated.');
+        } else {
+          const ref = await addDoc(collection(db, 'artifacts', appId, 'productReviews'), reviewObj);
+          reviewObj.id = ref.id;
+          showNotification('Verified review submitted.');
+        }
       } else {
-        reviewObj.id = Math.random().toString(36).slice(2, 9);
+        reviewObj.id = existing?.id || Math.random().toString(36).slice(2, 9);
+        showNotification(existing ? 'Your review was updated.' : 'Verified review submitted.');
       }
       setReviews((prev) => {
         const list = Array.isArray(prev[selectedProduct.id]) ? prev[selectedProduct.id] : [];
-        return { ...prev, [selectedProduct.id]: [reviewObj, ...list] };
+        const without = list.filter((r) => r.userId !== user.uid);
+        return { ...prev, [selectedProduct.id]: [reviewObj, ...without] };
       });
       setNewReviewComment('');
       setNewReviewImages('');
-      showNotification('Verified review submitted.');
     } catch (err) {
       console.error(err);
       showNotification('Could not save review. Check Firestore rules.', 'error');
@@ -4026,7 +4074,7 @@ Zortius Team`;
 
   useEffect(() => {
     const titles = {
-      home: 'Zortius — Premium Hardware & Workstations',
+      home: 'Zortius — Hardware designed for focus',
       shop: 'Shop — Zortius',
       cart: 'Basket — Zortius',
       wishlist: 'Wishlist — Zortius',
@@ -4049,7 +4097,7 @@ Zortius Team`;
       refunds: 'Refunds — Zortius',
       terms: 'Terms — Zortius'
     };
-    document.title = titles[activeTab] || 'Zortius — Premium Hardware & Workstations';
+    document.title = titles[activeTab] || 'Zortius — Hardware designed for focus';
   }, [activeTab]);
   const sessionUser = authReady ? user : null;
 
@@ -5758,7 +5806,7 @@ return (
               {activeTab === 'about' && (
                 <div className="mt-4 space-y-4 text-zinc-300 leading-relaxed">
                   <p>
-                    Zortius is a hardware company. We design workstations, displays, and peripherals for people who care about specs, thermals, and long sessions — not marketing noise.
+                    Zortius is a UK hardware brand. We sell the products listed in our shop — handheld systems and related hardware — with clear pricing, stock, and pre-order status. We do not sell custom PCs or workstations.
                   </p>
                   <p>
                     UK-first launch. Pre-order interest is open on selected products; full checkout arrives when manufacturing is ready. We publish schedules on the site and in Updates.
@@ -6053,7 +6101,7 @@ return (
                         Hardware with nothing to hide.
                       </h1>
                       <p className="mt-6 text-base sm:text-lg text-zinc-400 max-w-xl mx-auto leading-relaxed">
-                        Workstations, displays, and peripherals — quiet power, clean design, honest specs.
+                        Products in the catalog only — clear pricing, pre-orders, and status. Honest listings.
                       </p>
                       <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
                         <button type="button" onClick={() => navigateTo('shop', '/shop')} className="w-full sm:w-auto px-9 py-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold text-sm transition">
@@ -6238,13 +6286,13 @@ return (
                   <Zap className="w-3.5 h-3.5" /> {storeSettings.statusLabel}
                 </span>
                 <p className="text-xs text-zinc-400 mb-4 max-w-md">{storeSettings.announcement}</p>
-                <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">Precision Engineering for High Performance</h1>
+                <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">Designed for focus.</h1>
                 <p className="mt-4 text-sm sm:text-base text-zinc-300 leading-relaxed max-w-xl">
-                  Discover workstation class compute systems, acoustically engineered chassis, reference displays, and ultra-low noise peripherals.
+                  Handheld systems and hardware from Zortius. Only products listed in the shop are available — no custom PCs or workstations.
                 </p>
                 <div className="mt-6 flex flex-wrap gap-3">
-                  <button type="button" onClick={() => { const el = document.getElementById('catalog-grid'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }} className="px-5 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-sm">Browse Catalog</button>
-                  <button type="button" onClick={() => setAiDrawerOpen(true)} className="px-5 py-3 rounded-xl border border-zinc-600 bg-zinc-800 hover:bg-zinc-800 text-zinc-200 font-bold text-sm flex items-center gap-2"><Bot className="w-4 h-4" /> Configure Custom System</button>
+                  <button type="button" onClick={() => { const el = document.getElementById('catalog-grid'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }} className="px-5 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-sm">Shop</button>
+                  <button type="button" onClick={() => setAiDrawerOpen(true)} className="px-5 py-3 rounded-xl border border-zinc-600 bg-zinc-800 hover:bg-zinc-800 text-zinc-200 font-bold text-sm flex items-center gap-2"><Bot className="w-4 h-4" /> Ask support</button>
                 </div>
               </div>
             </div>
@@ -6278,7 +6326,7 @@ return (
 
             <div className="space-y-4 bg-zinc-900/60 p-4 rounded-2xl border border-zinc-800">
               <div className="flex flex-wrap gap-2">
-                {['All', 'Workstations', 'Desktops', 'Displays', 'Peripherals', 'Accessories', 'Audio'].map((cat) => (
+                {['All', 'Handhelds', 'Hardware', 'Accessories', 'Other'].map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
@@ -6391,9 +6439,19 @@ return (
                     </div>
                     <div className="p-6 space-y-3">
                       <div className="flex items-center gap-1.5 text-amber-400 text-xs">
-                        <Star className="w-4 h-4 fill-current" />
-                        <span className="font-bold text-white">{renderSafe(product.rating)}</span>
-                        <span className="text-zinc-500">({renderSafe(product.reviewsCount)} reviews)</span>
+                        {(() => {
+                          const list = reviews[product.id] || [];
+                          const n = list.length;
+                          if (!n) return <span className="text-zinc-500 font-medium">Reviews (N/A)</span>;
+                          const avg = list.reduce((s, r) => s + (Number(r.rating) || 0), 0) / n;
+                          return (
+                            <>
+                              <Star className="w-4 h-4 fill-current" />
+                              <span className="font-bold text-white">{avg.toFixed(1)}</span>
+                              <span className="text-zinc-500">({n})</span>
+                            </>
+                          );
+                        })()}
                       </div>
                       <h3
                         onClick={() => openProduct(product)}
@@ -6700,10 +6758,29 @@ return (
 
             {/* Reviews — only after Delivered */}
             <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 sm:p-8 space-y-6">
-              <h3 className="text-lg font-bold text-white">Verified Buyer Reviews</h3>
+              {(() => {
+                const list = reviews[selectedProduct.id] || [];
+                const n = list.length;
+                const avg = n ? (list.reduce((s, r) => s + (Number(r.rating) || 0), 0) / n) : null;
+                return (
+                  <h3 className="text-lg font-bold text-white flex flex-wrap items-baseline gap-2">
+                    Reviews
+                    <span className="text-sm font-semibold text-zinc-400">
+                      ({n === 0 ? 'N/A' : n})
+                    </span>
+                    {avg != null && (
+                      <span className="text-sm font-medium text-amber-400">{avg.toFixed(1)}★</span>
+                    )}
+                  </h3>
+                );
+              })()}
               {hasUserReceivedProduct(selectedProduct.id) ? (
                 <form onSubmit={submitReview} className="bg-zinc-950 p-6 rounded-2xl border border-zinc-800 space-y-4">
-                  <h4 className="text-xs font-bold text-zinc-100 uppercase">Write a Verified Review</h4>
+                  <h4 className="text-xs font-bold text-zinc-100 uppercase">
+                    {(reviews[selectedProduct.id] || []).some((r) => user && r.userId === user.uid)
+                      ? 'Update your review'
+                      : 'Write a verified review'}
+                  </h4>
                   <select value={newReviewRating} onChange={(e) => setNewReviewRating(Number(e.target.value))} className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
                     <option value="5">5 Stars</option>
                     <option value="4">4 Stars</option>
@@ -6739,7 +6816,7 @@ return (
 
               <div className="space-y-4 pt-2">
                 {!reviews[selectedProduct.id] || reviews[selectedProduct.id].length === 0 ? (
-                  <p className="text-xs text-zinc-500 italic">No reviews submitted yet.</p>
+                  <p className="text-sm text-zinc-500">N/A — no reviews yet.</p>
                 ) : (
                   reviews[selectedProduct.id].map((rev) => (
                     <div key={rev.id} className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800 space-y-3">
@@ -7422,7 +7499,7 @@ return (
                 <Package className="w-16 h-16 text-zinc-600 mx-auto mb-4" />
                 <h3 className="text-lg font-bold text-zinc-300">No order history found</h3>
                 <button onClick={() => setActiveTab('shop')} className="mt-4 px-6 py-3 rounded-xl bg-white text-zinc-950 font-bold text-sm cursor-pointer">
-                  Browse Catalog
+                  Shop
                 </button>
               </div>
             ) : (
@@ -7489,7 +7566,7 @@ return (
                   <img src="/logo.jpg?v=4" alt="Zortius" className="h-9 w-auto max-w-[110px] object-contain" />
                   <p className="text-sm font-semibold text-white tracking-tight">Zortius</p>
                 </div>
-                <p className="text-xs text-zinc-500 leading-relaxed">Hardware for people who measure twice. Workstations, displays, and tools with honest specs.</p>
+                <p className="text-xs text-zinc-500 leading-relaxed">Hardware listed in the shop only — clear prices, stock, and pre-order dates.</p>
               </div>
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-3">Explore</p>
