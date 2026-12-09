@@ -4153,7 +4153,7 @@ const handleSaveProduct = async (e) => {
   const sessionUser = authReady ? user : null;
 
 return (
-    <div className="min-h-[100dvh] max-w-[100vw] overflow-x-clip bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-emerald-500/40 selection:text-white selection:text-zinc-950">
+    <div className="min-h-[100dvh] max-w-[100vw] overflow-x-clip bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-white/20 selection:text-white">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:text-zinc-950 focus:px-3 focus:py-2 focus:rounded-lg text-sm font-bold">Skip to content</a>
       {/* Toast */}
       {notification && (
@@ -4170,7 +4170,7 @@ return (
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-40 max-w-[100vw] overflow-x-clip bg-zinc-950/90 backdrop-blur-xl border-b border-emerald-800/50">
+      <header className="sticky top-0 z-40 max-w-[100vw] overflow-x-clip bg-zinc-950/95 backdrop-blur-xl border-b border-zinc-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* 3-column grid keeps logo | nav | actions aligned and centred */}
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-4 h-[4.5rem] sm:h-[5rem]">
@@ -4265,7 +4265,7 @@ return (
                 <button
                   type="button"
                   onClick={() => navigateTo('admin', '/admin')}
-                  className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-emerald-500/15 border border-orange-400/50 text-[11px] font-black uppercase tracking-wide text-emerald-300"
+                  className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-zinc-900 border border-orange-400/50 text-[11px] font-black uppercase tracking-wide text-emerald-300"
                 >
                   Admin
                 </button>
@@ -4341,7 +4341,7 @@ return (
               ))}
               <button type="button" onClick={() => { setContactModalOpen(true); setMobileMenuOpen(false); }} className="text-left px-4 py-3 rounded-xl text-sm font-medium text-zinc-300">Contact</button>
               {isAdmin && (
-                <button type="button" onClick={() => { setMobileMenuOpen(false); navigateTo('admin', '/admin'); }} className="text-left px-4 py-3 rounded-xl text-sm font-black text-emerald-300 border border-emerald-500/30 bg-emerald-500/10">Admin panel</button>
+                <button type="button" onClick={() => { setMobileMenuOpen(false); navigateTo('admin', '/admin'); }} className="text-left px-4 py-3 rounded-xl text-sm font-black text-emerald-300 border border-emerald-500/25 bg-zinc-900/80">Admin panel</button>
               )}
             </nav>
           </div>
@@ -4493,7 +4493,7 @@ return (
       <button
         type="button"
         onClick={() => setAiDrawerOpen(true)}
-        className="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-emerald-400 to-orange-500 text-white shadow-lg shadow-emerald-500/30 flex items-center justify-center hover:scale-105 active:scale-95 transition border border-white/20"
+        className="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-zinc-100 to-zinc-300 text-white shadow-lg shadow-emerald-500/30 flex items-center justify-center hover:scale-105 active:scale-95 transition border border-white/20"
         aria-label="Open support chat"
       >
         <Bot className="w-6 h-6" />
@@ -4658,7 +4658,7 @@ return (
                     onClick={() => saveStoreSettings({ [f.key]: !storeSettings[f.key] })}
                     className={`px-3 py-2 rounded-xl text-[11px] font-bold border ${
                       storeSettings[f.key]
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        ? 'bg-zinc-900 border-emerald-500/40 text-emerald-300'
                         : 'bg-zinc-950 border-zinc-600 text-zinc-400'
                     }`}
                   >
@@ -4667,7 +4667,7 @@ return (
                 ))}
               </div>
               <p className="text-[10px] text-zinc-500">OFF hides that area for everyone until you turn it back on.
-              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-2">
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-zinc-900/50 p-4 space-y-2">
                 <p className="text-xs font-black uppercase tracking-wider text-orange-300">Pre-live checklist</p>
                 <ul className="text-[11px] text-zinc-400 space-y-1 list-disc list-inside">
                   <li>Firestore rules published (likes, stock, forum)</li>
@@ -4869,7 +4869,7 @@ return (
                           className={`rounded-lg border px-3 py-2 text-xs font-bold ${
                             application.roleOpen === false
                               ? 'border-zinc-600 text-zinc-400'
-                              : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
+                              : 'border-emerald-500/40 text-emerald-300 bg-zinc-900/80'
                           }`}
                         >
                           {application.roleOpen === false ? 'Role CLOSED' : 'Role OPEN'}
@@ -5066,7 +5066,7 @@ return (
                           showNotification('Saved locally — check admin settings if it does not persist', 'error');
                         }
                       }}
-                      className="px-3 py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-xs font-bold"
+                      className="px-3 py-2 rounded-lg bg-zinc-900 border border-emerald-500/40 text-emerald-200 text-xs font-bold"
                     >
                       Add category
                     </button>
@@ -5299,7 +5299,7 @@ return (
 
             
             {isFullAdmin && (
-              <section className="bg-gradient-to-br from-emerald-500/10 to-zinc-950 border border-zinc-700 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
+              <section className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-700 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
                 <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Launch control</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                   <div className="rounded-xl bg-zinc-950/80 border border-zinc-800 p-2"><p className="text-lg font-bold text-white">{preorders.length}</p><p className="text-[10px] text-zinc-500">Pre-orders</p></div>
@@ -5314,14 +5314,14 @@ return (
                     takingOrders: !storeSettings.takingOrders,
                     statusLabel: !storeSettings.takingOrders ? 'Shop live' : 'Browse only'
                   })}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${storeSettings.takingOrders ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-orange-500/20 border-orange-500/40 text-orange-200'}`}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${storeSettings.takingOrders ? 'bg-zinc-900 border-emerald-500/40 text-emerald-300' : 'bg-orange-500/20 border-orange-500/40 text-orange-200'}`}
                 >
                   {storeSettings.takingOrders ? 'Checkout ON — customers can pay' : 'Checkout OFF — browse / waitlist only'}
                 </button>
                 <button
                   type="button"
                   onClick={() => saveStoreSettings({ hiringOpen: !storeSettings.hiringOpen })}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${storeSettings.hiringOpen ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-zinc-800 border-zinc-600 text-zinc-300'}`}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${storeSettings.hiringOpen ? 'bg-zinc-900 border-emerald-500/40 text-emerald-300' : 'bg-zinc-800 border-zinc-600 text-zinc-300'}`}
                 >
                   {storeSettings.hiringOpen ? 'Hiring OPEN — click to close careers' : 'Hiring CLOSED — click to show we are hiring'}
                 </button>
@@ -5396,8 +5396,8 @@ return (
                                 <span className="font-black text-white font-mono text-sm">{o.id || o.docId}</span>
                                 <button type="button" onClick={() => copyText(o.id || o.docId, 'Order ID copied')} className="text-[10px] text-orange-400 font-semibold">Copy</button>
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                                  status === 'delivered' ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10' :
-                                  status === 'shipped' ? 'border-emerald-500/40 text-orange-300 bg-emerald-500/10' :
+                                  status === 'delivered' ? 'border-emerald-500/40 text-emerald-300 bg-zinc-900/80' :
+                                  status === 'shipped' ? 'border-emerald-500/40 text-orange-300 bg-zinc-900/80' :
                                   status === 'processing' ? 'border-orange-500/40 text-orange-200 bg-orange-500/10' :
                                   status === 'refunded' || status === 'cancelled' ? 'border-rose-500/40 text-rose-300 bg-rose-500/10' :
                                   'border-zinc-600 text-zinc-300'
@@ -5466,7 +5466,7 @@ return (
                                   }}
                                   className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold capitalize ${
                                     status === st
-                                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                                      ? 'border-emerald-500/50 bg-zinc-900 text-emerald-200'
                                       : 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'
                                   }`}
                                 >
@@ -5649,7 +5649,7 @@ return (
                       <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={() => sendTicketReply(t)} className="px-2 py-1 rounded-lg bg-white text-zinc-950 font-bold">Email reply</button>
                         <button type="button" onClick={() => handleTicketStatus(t.id, 'Open')} className="px-2 py-1 rounded-lg bg-slate-800 text-zinc-200">Open</button>
-                        <button type="button" onClick={() => handleTicketStatus(t.id, 'Resolved')} className="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300">Resolved</button>
+                        <button type="button" onClick={() => handleTicketStatus(t.id, 'Resolved')} className="px-2 py-1 rounded-lg bg-zinc-900 text-emerald-300">Resolved</button>
                       </div>
                     </div>
                   ))}
@@ -5689,11 +5689,11 @@ return (
         {/* APPLICATIONS PUBLIC */}
         {activeTab === 'applications' && (
           <div className="max-w-6xl mx-auto space-y-8">
-            <section className="relative overflow-hidden rounded-3xl border border-zinc-700 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 p-8 sm:p-12">
+            <section className="relative overflow-hidden rounded-3xl border border-zinc-700 bg-gradient-to-br from-slate-900 via-slate-900 to-zinc-950 p-8 sm:p-12">
               <div className="absolute -right-12 -top-12 w-64 h-64 rounded-full border border-emerald-400/10" />
               <div className="relative max-w-3xl">
                 {storeSettings.hiringOpen ? (
-                  <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-zinc-900 px-3 py-1.5 text-xs font-bold text-emerald-300">
                     <Users className="w-4 h-4" /> WE&apos;RE HIRING
                     {openJobApplications().length > 0 ? ` · ${openJobApplications().length} open role${openJobApplications().length === 1 ? '' : 's'}` : ''}
                   </span>
@@ -5785,7 +5785,7 @@ return (
                     {selectedApplication.description || 'Complete the questions below to apply for this opportunity at Zortius.'}
                   </p>
                 </div>
-                <div className="flex gap-3 rounded-xl border border-zinc-700 bg-emerald-500/5 p-4 text-xs text-zinc-300">
+                <div className="flex gap-3 rounded-xl border border-zinc-700 bg-zinc-900/50 p-4 text-xs text-zinc-300">
                   <Shield className="w-5 h-5 shrink-0 text-zinc-200" />
                   <p>Your answers are shared with the Zortius team for application review. You will receive an email confirmation after submitting.</p>
                 </div>
@@ -5851,7 +5851,7 @@ return (
                                 <div className="rounded-xl bg-zinc-800 border border-zinc-700 p-3 text-zinc-200">
                                   <FileText className="w-5 h-5" />
                                 </div>
-                                <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 text-[10px] font-bold uppercase text-emerald-300">Open</span>
+                                <span className="rounded-full bg-zinc-900/80 border border-emerald-500/20 px-2.5 py-1 text-[10px] font-bold uppercase text-emerald-300">Open</span>
                               </div>
                               <h3 className="mt-4 text-lg font-black text-white">{a.title}</h3>
                               <p className="mt-2 text-sm text-zinc-400 line-clamp-3">{a.description || 'Apply to join the Zortius team and help us build great things.'}</p>
@@ -6104,7 +6104,7 @@ return (
         {activeTab === 'home' && (
           <div className="space-y-16 sm:space-y-24 -mt-2">
             {storeSettings.hiringOpen && (
-              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="rounded-2xl border border-emerald-500/25 bg-zinc-900/80 px-4 py-3 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-bold text-emerald-300">We&apos;re hiring</p>
                   <p className="text-xs text-zinc-400">
@@ -6347,7 +6347,7 @@ return (
             </section>
 
             {/* Pre-order strip */}
-            <section className="rounded-[1.5rem] border border-zinc-700 bg-emerald-500/5 px-6 py-8 sm:px-10 flex flex-col lg:flex-row lg:items-center gap-6">
+            <section className="rounded-[1.5rem] border border-zinc-700 bg-zinc-900/50 px-6 py-8 sm:px-10 flex flex-col lg:flex-row lg:items-center gap-6">
               <div className="flex-1">
                 <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">Pre-order interest</h2>
                 <p className="mt-2 text-sm sm:text-base text-zinc-400 leading-relaxed">We are not processing payments yet. Register your interest and we will notify you when pre-orders open.</p>
@@ -6410,9 +6410,9 @@ return (
 
         {activeTab === 'shop' && !selectedProduct && (
           <div className="space-y-8">
-            <div className="relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 p-8 sm:p-12 border border-zinc-800 overflow-hidden shadow-2xl">
+            <div className="relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-zinc-950 p-8 sm:p-12 border border-zinc-800 overflow-hidden shadow-2xl">
               <div className="relative z-10 max-w-2xl">
-                <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold mb-4 ${storeSettings.takingOrders ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-orange-500/10 border-orange-500/30 text-orange-200'}`}>
+                <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold mb-4 ${storeSettings.takingOrders ? 'bg-zinc-900/80 border-emerald-500/30 text-emerald-300' : 'bg-orange-500/10 border-orange-500/30 text-orange-200'}`}>
                   <Zap className="w-3.5 h-3.5" /> {storeSettings.statusLabel}
                 </span>
                 <p className="text-xs text-zinc-400 mb-4 max-w-md">{storeSettings.announcement}</p>
@@ -6428,7 +6428,7 @@ return (
             </div>
 
             
-            <div className="rounded-2xl border border-zinc-600 bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 px-4 py-4 sm:px-6 sm:py-5">
+            <div className="rounded-2xl border border-zinc-600 bg-gradient-to-r from-slate-900 via-slate-900 to-zinc-950 px-4 py-4 sm:px-6 sm:py-5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-white">Pre-order interest — get notified at launch</p>
@@ -6984,7 +6984,7 @@ return (
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold text-white">{rev.userName}</span>
                           {rev.verified !== false && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">✓ Verified buyer</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-900 text-emerald-400 border border-emerald-500/30 font-semibold">✓ Verified buyer</span>
                           )}
                           <span className="text-[10px] text-zinc-500">{rev.date || ''}</span>
                         </div>
@@ -7008,7 +7008,7 @@ return (
                         </div>
                       )}
                       {rev.staffReply && (
-                        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-zinc-300">
+                        <div className="rounded-xl border border-emerald-500/20 bg-zinc-900/50 p-3 text-xs text-zinc-300">
                           <p className="font-bold text-orange-300 mb-1">Zortius staff</p>
                           <p className="whitespace-pre-wrap">{rev.staffReply}</p>
                         </div>
@@ -7022,7 +7022,7 @@ return (
                             placeholder="Staff reply…"
                             className="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                           />
-                          <button type="button" onClick={() => submitStaffReply(rev)} className="px-3 py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-orange-200 text-xs font-bold">
+                          <button type="button" onClick={() => submitStaffReply(rev)} className="px-3 py-2 rounded-lg bg-zinc-900 border border-emerald-500/40 text-orange-200 text-xs font-bold">
                             Reply
                           </button>
                         </div>
@@ -7062,7 +7062,7 @@ return (
                     onClick={() => handleLikeBlog(post)}
                     className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold transition ${
                       userLikedPost(post)
-                        ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
+                        ? 'border-emerald-400/60 bg-zinc-900 text-emerald-200'
                         : 'border-zinc-700 text-zinc-200 hover:border-emerald-500/50'
                     }`}
                   >
@@ -7408,7 +7408,7 @@ return (
               </p>
             </div>
             {unsubDone ? (
-              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6 space-y-3">
+              <div className="rounded-2xl border border-emerald-500/25 bg-zinc-900/80 p-6 space-y-3">
                 <p className="text-sm text-emerald-300 font-semibold">You are unsubscribed.</p>
                 <button type="button" onClick={() => navigateTo('home', '/')} className="text-xs text-emerald-400">Back to home</button>
               </div>
@@ -7576,7 +7576,7 @@ return (
         
         {activeTab === 'order-success' && orderSuccess && (
           <div className="max-w-lg mx-auto py-12 sm:py-16 text-center space-y-8">
-            <div className="mx-auto w-24 h-24 rounded-full bg-emerald-500/20 border-2 border-emerald-400/50 flex items-center justify-center shadow-[0_0_40px_rgba(52,211,153,0.25)]">
+            <div className="mx-auto w-24 h-24 rounded-full bg-zinc-900 border-2 border-emerald-400/50 flex items-center justify-center shadow-[0_0_40px_rgba(52,211,153,0.25)]">
               <CheckCircle className="w-14 h-14 text-emerald-400" strokeWidth={2.5} />
             </div>
             <div className="space-y-2">
@@ -7585,7 +7585,7 @@ return (
               <p className="text-sm text-zinc-400">Your payment went through. We&apos;re preparing your order now.</p>
               <p className="text-xs text-zinc-500">Confirmation email to {orderSuccess.customerEmail || 'your email'} · usually within a few minutes (check spam).</p>
             </div>
-            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-left text-xs text-zinc-300 space-y-2">
+            <div className="rounded-2xl border border-emerald-500/20 bg-zinc-900/50 p-4 text-left text-xs text-zinc-300 space-y-2">
               <p className="font-bold text-emerald-300">What happens next</p>
               <ol className="list-decimal list-inside space-y-1 text-zinc-400">
                 <li>We receive your payment (already done)</li>
@@ -7674,7 +7674,7 @@ return (
                           <span
                             className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${
                               order.status === 'Delivered'
-                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                                ? 'bg-zinc-900/80 border-emerald-500/30 text-emerald-400'
                                 : order.status === 'Shipped'
                                   ? 'bg-zinc-800 border-zinc-600 text-zinc-100'
                                   : order.status === 'Canceled'
@@ -7918,7 +7918,7 @@ return (
                     <button
                       type="button"
                       onClick={() => { setProfileModalOpen(false); navigateTo('admin', '/admin'); }}
-                      className="w-full text-left px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-sm text-emerald-200 font-bold"
+                      className="w-full text-left px-4 py-3 rounded-xl bg-zinc-900/80 border border-emerald-500/40 text-sm text-emerald-200 font-bold"
                     >
                       {isFullAdmin ? 'Open admin panel' : 'Open admin (limited)'}
                     </button>
@@ -8033,7 +8033,7 @@ return (
                       We email a reset link to your address. We cannot see or send your current password — it is encrypted and only you can set a new one.
                     </p>
                     {forgotSent ? (
-                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-xs text-emerald-300">
+                      <div className="rounded-xl bg-zinc-900/80 border border-emerald-500/30 p-3 text-xs text-emerald-300">
                         Reset email sent to <strong>{email}</strong>. Check inbox and spam. Then sign in with the new password.
                       </div>
                     ) : (
