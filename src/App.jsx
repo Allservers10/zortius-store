@@ -2064,7 +2064,7 @@ ${SUPPORT_EMAIL}`;
     }
     setSelectedProduct(product);
     setProductGalleryIndex(0);
-    if (product?.options?.colors?.length) setSelectedColor(product.options.colors[0]);
+    if (product?.options?.colors?.length) setSelectedColor((() => { const cols = product.options?.colors || []; const first = cols.find((col) => !(typeof col === 'object' && col.soldOut)) || cols[0]; return typeof first === 'string' ? first : (first?.label || 'Standard'); })());
     else setSelectedColor('Standard');
     const groups = product?.options?.types || [];
     if (groups.length && groups[0].values?.length) {
@@ -4115,13 +4115,17 @@ const handleSaveProduct = async (e) => {
   // Non-admins must not open /admin — show 404, no "admin" label in UI for them
   useEffect(() => {
     if (authLoading) return;
-    if (activeTab === 'admin' && !isAdmin) {
-      setActiveTab('notfound');
-      if (window.location.pathname === '/admin') {
-        window.history.replaceState({}, '', '/404');
-      }
+    if (activeTab !== 'admin') return;
+    if (isAdmin) return;
+    // Not an admin: leave admin route without killing the whole shell
+    setActiveTab(user ? 'notfound' : 'home');
+    if (window.location.pathname === '/admin') {
+      window.history.replaceState({}, '', user ? '/404' : '/');
     }
-  }, [activeTab, isAdmin, authLoading]);
+    if (!user) {
+      setProfileModalOpen(true);
+    }
+  }, [activeTab, isAdmin, authLoading, user]);
 
   useEffect(() => {
     const titles = {
@@ -4600,7 +4604,7 @@ return (
       {/* MAIN */}
       <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {/* ADMIN */}
-        {isAdmin && activeTab === 'admin' && (
+        {isAdmin && activeTab === 'admin' && isAdmin && (
           <div className="space-y-10">
             <div className="bg-zinc-800 border border-zinc-600 rounded-3xl p-6 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -5185,7 +5189,7 @@ return (
                       ) : (
                         <span className="text-zinc-600 ml-2">[retail]</span>
                       )}
-                      {p.options?.colors && <span className="text-zinc-500 ml-2">[{p.options.colors.join(', ')}]</span>}
+                      {p.options?.colors && <span className="text-zinc-500 ml-2">[{(p.options?.colors || []).map((col) => (typeof col === 'string' ? col : col?.label || '')).filter(Boolean).join(', ')}]</span>}
                     </div>
                     <div className="flex gap-2">
                       <button
@@ -6601,7 +6605,7 @@ return (
                       <button
                         onClick={(e) => {
                         e.stopPropagation();
-                        if (product.options?.colors?.length) setSelectedColor(product.options.colors[0]);
+                        if (product.options?.colors?.length) setSelectedColor((() => { const cols = product.options?.colors || []; const first = cols.find((col) => !(typeof col === 'object' && col.soldOut)) || cols[0]; return typeof first === 'string' ? first : (first?.label || 'Standard'); })());
                           addToCart(product);
                         }}
                         className="px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
@@ -6719,7 +6723,7 @@ return (
                     <div className="mb-4">
                       <span className="text-sm font-bold text-zinc-300 block mb-3">Choose colour / finish</span>
                       <div className="flex flex-wrap gap-2">
-                        {selectedProduct.options.colors.map((col, idx) => {
+                        {(selectedProduct.options?.colors || []).map((col, idx) => {
                           const label = colorLabel(col);
                           const sold = colorIsSoldOut(col);
                           const isOn = selectedColor === label;
