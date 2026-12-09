@@ -810,7 +810,11 @@ export default function App() {
         const foundProduct = products.find((p) => p.id === productSlug || p.slug === productSlug);
         if (foundProduct) {
           setSelectedProduct(foundProduct);
-          if (foundProduct.options?.colors?.length) setSelectedColor(foundProduct.options.colors[0]);
+          if (foundProduct.options?.colors?.length) {
+          const cols = foundProduct.options.colors;
+          const firstOk = cols.find((col) => !(typeof col === 'object' && col.soldOut)) || cols[0];
+          setSelectedColor(typeof firstOk === 'string' ? firstOk : firstOk.label);
+        }
         }
       } else if (path === '/shop' || path === '/') {
         setSelectedProduct(null);
@@ -2066,11 +2070,13 @@ ${SUPPORT_EMAIL}`;
     if (groups.length && groups[0].values?.length) {
       const map = {};
       groups.forEach((g) => {
-        if (g.values?.[0]) map[g.name] = { ...g.values[0], __type: g.name };
+        const vals = g.values || [];
+        const pick = vals.find((v) => !v.soldOut) || vals[0];
+        if (pick) map[g.name] = { ...pick, __type: g.name };
       });
       setSelectedTypeMap(map);
       setSelectedTypeValue(map[groups[0].name] || null);
-      const mi = Number(groups[0].values[0].mediaIndex);
+      const mi = Number((map[groups[0].name] || groups[0].values[0]).mediaIndex);
       if (Number.isFinite(mi) && mi >= 0) setProductGalleryIndex(mi);
     } else {
       setSelectedTypeMap({});
@@ -2121,6 +2127,20 @@ ${SUPPORT_EMAIL}`;
     if (product.soldOut || av.mode === 'sold_out' || !av.canBuy) {
       showNotification(product.soldOut || av.mode === 'sold_out' ? 'Sold out' : 'This item is not available to buy yet.', 'error');
       return;
+    }
+    // Per-option sold out (colour / type variants)
+    if (selectedProduct && selectedProduct.id === product.id) {
+      const cols = selectedProduct.options?.colors || [];
+      const colObj = cols.find((c) => colorLabel(c) === selectedColor);
+      if (colObj && colorIsSoldOut(colObj)) {
+        showNotification('That colour is sold out — pick another.', 'error');
+        return;
+      }
+      const soldType = Object.values(selectedTypeMap || {}).find((v) => v && v.soldOut);
+      if (soldType) {
+        showNotification(`“${soldType.label}” is sold out — pick another option.`, 'error');
+        return;
+      }
     }
     const stock = getAvailableStock(product);
     const inCart = cartQtyForProduct(product.id);
@@ -3633,11 +3653,16 @@ Zortius Team`;
 
   // -------------------- ADMIN PRODUCT / DISCOUNT --------------------
   const parseTypeGroups = (text) => {
-    // Each LINE is its own type (not linked to the line above):
-    // Type | option1, option2 | extra1, extra2 | image1, image2
+    // Each LINE is its own type group:
+    // Type | option1, option2 | extra£1, extra£2 | image1, image2 | sold1, sold2
+    // sold column optional: 1 / yes / sold / soldout = sold out; 0 / no = available
     // Example:
-    // Size | 1.4, 2.4 | 0, 2 | 1, 2
-    // Storage | 512GB, 1TB | 0, 50 | 1, 1
+    // Colour | Red, Black, Green | 0, 0, 0 | 1, 2, 3 | 0, 1, 0
+    // Size | 1.4, 2.4 | 0, 2 | 1, 2 | 0, 0
+    const soldFlag = (raw) => {
+      const s = String(raw ?? '').trim().toLowerCase();
+      return s === '1' || s === 'yes' || s === 'y' || s === 'sold' || s === 'soldout' || s === 'sold out' || s === 'true';
+    };
     return (text || '')
       .split('\n')
       .map((line) => line.trim())
@@ -3647,22 +3672,43 @@ Zortius Team`;
         if (cols.length < 2) return null;
         const name = cols[0] || 'Option';
         const labels = (cols[1] || '').split(',').map((x) => x.trim()).filter(Boolean);
-        const prices = (cols[2] || '').split(',').map((x) => parseFloat(x.trim()) || 0);
-        const images = (cols[3] || '').split(',').map((x) => parseInt(x.trim(), 10) || 1);
+        const prices = (cols[2] || '').split(',').map((x) => parseFloat(String(x).trim()) || 0);
+        const images = (cols[3] || '').split(',').map((x) => parseInt(String(x).trim(), 10) || 1);
+        const solds = (cols[4] || '').split(',').map((x) => x.trim());
         if (!labels.length) return null;
         return {
           name,
           values: labels.map((label, i) => ({
             label,
             priceAdd: prices[i] != null && Number.isFinite(prices[i]) ? prices[i] : (prices[0] || 0),
-            mediaIndex: Math.max(0, ((images[i] != null && Number.isFinite(images[i]) ? images[i] : (images[0] || 1)) - 1))
+            mediaIndex: Math.max(0, ((images[i] != null && Number.isFinite(images[i]) ? images[i] : (images[0] || 1)) - 1)),
+            soldOut: solds.length ? soldFlag(solds[i] != null && solds[i] !== '' ? solds[i] : '0') : false
           }))
         };
       })
       .filter(Boolean);
   };
 
-  const handleSaveProduct = async (e) => {
+  /** Colours: "Red, Black!, Green" — suffix ! means sold out */
+  const parseColorOptions = (text) => {
+    return (text || 'Default')
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((raw) => {
+        const soldOut = /!$/.test(raw) || /\(sold\s*out\)$/i.test(raw);
+        const label = raw.replace(/!$/, '').replace(/\s*\(sold\s*out\)$/i, '').trim() || raw;
+        return { label, soldOut };
+      });
+  };
+
+  const colorLabel = (c) => (typeof c === 'string' ? c : c?.label) || 'Default';
+  const colorIsSoldOut = (c) => {
+    if (c && typeof c === 'object') return !!c.soldOut;
+    return false;
+  };
+
+const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (!db || !isAdmin) return;
     if (prodIsPreorder && prodPreorderStatus === 'scheduled') {
@@ -3680,10 +3726,7 @@ Zortius Team`;
         return;
       }
     }
-    const colorList = (prodColorOption || 'Default')
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean);
+    const colorList = parseColorOptions(prodColorOption || 'Default');
     const imageList = (prodImages || '')
       .split(/[\n,]+/)
       .map((x) => x.trim())
@@ -3707,7 +3750,7 @@ Zortius Team`;
       reviewsCount: 1,
       specs: ['ZORTIUS Certified', 'High Throughput'],
       options: {
-        colors: colorList.length ? colorList : ['Default'],
+        colors: colorList.length ? colorList : [{ label: 'Default', soldOut: false }],
         types: parseTypeGroups(prodTypeRows)
       },
       isPreorder: !!prodIsPreorder,
@@ -5116,11 +5159,11 @@ return (
                   )}
                   {!prodIsPreorder && <p className="text-[11px] text-zinc-500">Retail item — buy when Launch control is Orders OPEN.</p>}
                 </div>
-                <input type="text" placeholder="Colors (comma-separated)" value={prodColorOption} onChange={(e) => setProdColorOption(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-zinc-500 outline-none" />
+                <input type="text" value={prodColorOption} onChange={(e) => setProdColorOption(e.target.value)} placeholder="Red, Black!, Green  (! = that colour sold out)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500/50 outline-none" />
                 <textarea
-                  placeholder={"Each line = one independent type:\nType | options (comma) | extra £ (comma) | image # (comma)\n\nSize | 1.4, 2.4 | 0, 2 | 1, 2\nStorage | 512GB, 1TB | 0, 50 | 1, 1"}
                   value={prodTypeRows}
                   onChange={(e) => setProdTypeRows(e.target.value)}
+                  placeholder={"Type | opts | £extra | image# | sold 0/1\nColour | Red, Black | 0, 0 | 1, 2 | 0, 1"}
                   rows={5}
                   className="sm:col-span-2 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white outline-none font-mono"
                 />
@@ -5155,7 +5198,15 @@ return (
                           setProdImages((p.images || (p.image ? [p.image] : [])).join('\n'));
                           setProdVideo(p.videoUrl || '');
                           setProdDesc(p.description || '');
-                          setProdColorOption((p.options?.colors || ['Default']).join(', '));
+                          setProdColorOption(
+                            (p.options?.colors || [{ label: 'Default', soldOut: false }])
+                              .map((col) => {
+                                const label = typeof col === 'string' ? col : col.label;
+                                const sold = typeof col === 'object' && col.soldOut;
+                                return sold ? `${label}!` : label;
+                              })
+                              .join(', ')
+                          );
                           setProdTypeName('');
                           setProdTypeRows(
                             (p.options?.types || [])
@@ -5163,7 +5214,8 @@ return (
                                 const labels = (t.values || []).map((v) => v.label).join(', ');
                                 const prices = (t.values || []).map((v) => v.priceAdd || 0).join(', ');
                                 const imgs = (t.values || []).map((v) => (Number(v.mediaIndex) || 0) + 1).join(', ');
-                                return `${t.name} | ${labels} | ${prices} | ${imgs}`;
+                                const solds = (t.values || []).map((v) => (v.soldOut ? '1' : '0')).join(', ');
+                                return `${t.name} | ${labels} | ${prices} | ${imgs} | ${solds}`;
                               })
                               .join('\n')
                           );
@@ -6667,17 +6719,29 @@ return (
                     <div className="mb-4">
                       <span className="text-sm font-bold text-zinc-300 block mb-3">Choose colour / finish</span>
                       <div className="flex flex-wrap gap-2">
-                        {selectedProduct.options.colors.map((col, idx) => (
+                        {selectedProduct.options.colors.map((col, idx) => {
+                          const label = colorLabel(col);
+                          const sold = colorIsSoldOut(col);
+                          const isOn = selectedColor === label;
+                          return (
                           <button
                             key={idx}
-                            onClick={() => setSelectedColor(col)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-mono transition cursor-pointer ${
-                              selectedColor === col ? 'bg-white text-zinc-950 font-bold' : 'bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-emerald-500/50'
+                            type="button"
+                            disabled={sold}
+                            onClick={() => { if (!sold) setSelectedColor(label); }}
+                            title={sold ? 'Sold out' : label}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-mono transition ${
+                              sold
+                                ? 'bg-zinc-900/80 text-zinc-600 border border-zinc-800 line-through cursor-not-allowed opacity-60'
+                                : isOn
+                                  ? 'bg-white text-zinc-950 font-bold cursor-pointer'
+                                  : 'bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-emerald-500/50 cursor-pointer'
                             }`}
                           >
-                            {col}
+                            {label}{sold ? ' · Sold out' : ''}
                           </button>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -6688,28 +6752,33 @@ return (
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {(group.values || []).map((v, idx) => {
-                          const active = (selectedTypeMap[group.name] || selectedTypeValue)?.label === v.label
-                            && ((selectedTypeMap[group.name] || selectedTypeValue)?.__type === group.name || !selectedTypeMap[group.name]);
                           const isOn = selectedTypeMap[group.name]?.label === v.label;
+                          const sold = !!v.soldOut;
                           return (
                             <button
                               key={idx}
                               type="button"
+                              disabled={sold}
                               onClick={() => {
+                                if (sold) return;
                                 const packed = { ...v, __type: group.name };
                                 setSelectedTypeMap((m) => ({ ...m, [group.name]: packed }));
                                 setSelectedTypeValue(packed);
                                 const mi = Number(v.mediaIndex);
                                 if (Number.isFinite(mi) && mi >= 0) setProductGalleryIndex(mi);
                               }}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-mono transition cursor-pointer ${
-                                isOn
-                                  ? 'bg-emerald-400 text-zinc-950 font-bold'
-                                  : 'bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-zinc-600'
+                              title={sold ? 'Sold out' : v.label}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-mono transition ${
+                                sold
+                                  ? 'bg-zinc-900/80 text-zinc-600 border border-zinc-800 line-through cursor-not-allowed opacity-60'
+                                  : isOn
+                                  ? 'bg-emerald-400 text-zinc-950 font-bold cursor-pointer'
+                                  : 'bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-zinc-600 cursor-pointer'
                               }`}
                             >
                               {v.label}
                               {v.priceAdd > 0 ? ` (+£${v.priceAdd})` : ''}
+                              {v.soldOut ? ' · Sold out' : ''}
                             </button>
                           );
                         })}
