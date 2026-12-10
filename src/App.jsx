@@ -491,7 +491,14 @@ export default function App() {
       const raw = localStorage.getItem('zortius_cart');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) setCart(parsed);
+        if (Array.isArray(parsed) && parsed.length) {
+          setCart(parsed.map((item) => ({
+            ...item,
+            selectedColor: typeof item.selectedColor === 'object' && item.selectedColor?.label
+              ? String(item.selectedColor.label)
+              : (item.selectedColor || 'Standard')
+          })));
+        }
       }
     } catch (_) {}
   }, []);
@@ -2185,7 +2192,7 @@ ${SUPPORT_EMAIL}`;
         return;
       }
     }
-    const color = selectedColor || product.options?.colors?.[0] || 'Standard';
+    const color = colorLabel(selectedColor) || colorLabel(product.options?.colors?.[0]) || 'Standard';
     const typeMap = { ...selectedTypeMap };
     (product.options?.types || []).forEach((g) => {
       if (!typeMap[g.name] && g.values?.[0]) typeMap[g.name] = { ...g.values[0], __type: g.name };
@@ -2554,7 +2561,7 @@ ${SUPPORT_EMAIL}`;
       }
 
       const receiptMessage = `Order Reference ID: ${orderId}\nCustomer Name: ${userName}\nShipping Address: ${shippingAddress}\nTotal Paid: £${grandTotal.toFixed(2)}\nStatus: Processing\n\nPurchased Items:\n${cart
-        .map((i) => `- ${i.name} (Qty: ${i.qty}) [Color: ${i.selectedColor || 'Standard'}] - £${(i.price * i.qty).toFixed(2)}`)
+        .map((i) => `- ${i.name} (Qty: ${i.qty}) [Color: ${colorLabel(i.selectedColor) || 'Standard'}] - £${(i.price * i.qty).toFixed(2)}`)
         .join('\n')}`;
 
       await sendActualEmail(EMAIL_ORDER, user.email, userName, orderId, 'Processing', receiptMessage);
@@ -3733,7 +3740,12 @@ Zortius Team`;
       });
   };
 
-  const colorLabel = (c) => (typeof c === 'string' ? c : c?.label) || 'Default';
+  const colorLabel = (c) => {
+    if (c == null || c === '') return '';
+    if (typeof c === 'string') return c;
+    if (typeof c === 'object' && c.label != null) return String(c.label);
+    return '';
+  };
   const colorIsSoldOut = (c) => {
     if (c && typeof c === 'object') return !!c.soldOut;
     return false;
@@ -3932,7 +3944,7 @@ const handleSaveProduct = async (e) => {
       ? orderItems
           .map(
             (item) =>
-              `- ${item.name} (Qty: ${item.qty || 1}) [Color: ${item.selectedColor || 'Standard'}] - £${((item.price || 0) * (item.qty || 1)).toFixed(2)}`
+              `- ${item.name} (Qty: ${item.qty || 1}) [Color: ${colorLabel(item.selectedColor) || 'Standard'}] - £${((item.price || 0) * (item.qty || 1)).toFixed(2)}`
           )
           .join('\n')
       : 'Order item details logged in portal.';
@@ -4145,11 +4157,17 @@ const handleSaveProduct = async (e) => {
 
   // Non-admins must not open /admin — show 404, no "admin" label in UI for them
   useEffect(() => {
-    // Stay on /admin and show in-page message — never blank the shell
     if (authLoading) return;
     if (activeTab !== 'admin') return;
-    // Keep route; UI handles !user / !isAdmin / OTP
-  }, [activeTab, isAdmin, authLoading, user]);
+    const email = (user?.email || '').toLowerCase().trim();
+    const ok = isAdminEmail(email);
+    if (!user || !ok) {
+      setActiveTab('notfound');
+      if (window.location.pathname === '/admin') {
+        window.history.replaceState({}, '', '/404');
+      }
+    }
+  }, [activeTab, authLoading, user, isAdmin]);
 
   useEffect(() => {
     const titles = {
@@ -4649,10 +4667,9 @@ return (
               </div>
             )}
             {!authLoading && user && !isAdminEffective && (
-              <div className="rounded-3xl border border-zinc-700 bg-zinc-900 p-10 text-center space-y-4">
-                <h2 className="text-xl font-bold text-white">Not an admin account</h2>
-                <p className="text-sm text-zinc-400">Signed in as {(user.email || '').toLowerCase()}. This email is not on the admin list.</p>
-                <p className="text-[11px] text-zinc-500">Admin emails: {ADMIN_EMAIL}</p>
+              <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-4">
+                <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">404</p>
+                <h2 className="text-xl font-bold text-white">This page doesn&apos;t exist.</h2>
                 <button type="button" onClick={() => navigateTo('home', '/')} className="px-5 py-2.5 rounded-full border border-zinc-700 text-sm text-white">Go home</button>
               </div>
             )}
@@ -5495,7 +5512,7 @@ return (
                                     <span className="min-w-0">
                                       <span className="text-white font-semibold">{it.name}</span>
                                       {(it.selectedColor || it.selectedType?.label) && (
-                                        <span className="text-zinc-500"> · {[it.selectedColor, it.selectedType?.label].filter(Boolean).join(' · ')}</span>
+                                        <span className="text-zinc-500"> · {[colorLabel(it.selectedColor), it.selectedType?.label].filter(Boolean).join(' · ')}</span>
                                       )}
                                     </span>
                                     <span className="shrink-0 text-zinc-400">×{it.qty || 1} · £{Number(it.price || 0).toFixed(2)}</span>
@@ -7565,12 +7582,12 @@ return (
               <div className="space-y-6">
                 <div className="bg-zinc-900/60 rounded-3xl border border-zinc-800 divide-y divide-slate-800 overflow-hidden shadow-2xl">
                   {cart.map((item) => (
-                    <div key={`${item.id}-${item.selectedColor}`} className="p-6 flex items-center justify-between gap-4">
+                    <div key={`${item.id}-${colorLabel(item.selectedColor)}`} className="p-6 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-4">
                         <img src={item.image} alt={item.name} className="w-20 h-20 rounded-xl object-cover bg-zinc-950 border border-zinc-800 flex-shrink-0" />
                         <div>
                           <h3 className="text-base font-bold text-white">{renderSafe(item.name)}</h3>
-                          <span className="text-xs font-mono text-zinc-200 block">{item.selectedColor}</span>
+                          <span className="text-xs font-mono text-zinc-200 block">{colorLabel(item.selectedColor)}</span>
                           <span className="text-sm font-semibold text-zinc-100">£{Number(item.price).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
                         </div>
                       </div>
@@ -7686,7 +7703,7 @@ return (
                   {orderSuccess.items.map((it, i) => (
                     <p key={i} className="text-zinc-300 text-xs">
                       {it.qty || 1}× {it.name}
-                      {it.selectedColor ? ` · ${it.selectedColor}` : ''}
+                      {it.selectedColor ? ` · ${colorLabel(it.selectedColor)}` : ''}
                     </p>
                   ))}
                 </div>
@@ -7769,7 +7786,7 @@ return (
                             {item.image && <img src={item.image} alt="" className="w-10 h-10 rounded-lg object-cover" />}
                             <div>
                               <span className="font-bold text-white">{item.name}</span>
-                              <span className="text-zinc-200 ml-2">{item.selectedColor}</span>
+                              <span className="text-zinc-200 ml-2">{colorLabel(item.selectedColor)}</span>
                               <span className="text-zinc-400 ml-2">
                                 ×{item.qty} · £{(item.price * item.qty).toFixed(2)}
                               </span>
