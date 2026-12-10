@@ -953,11 +953,25 @@ export default function App() {
     setWaitlistSubmitting(true);
     try {
       if (db) {
+        const typeMap =
+          product && selectedProduct && product.id === selectedProduct.id
+            ? { ...selectedTypeMap }
+            : {};
+        if (product && selectedProduct && product.id === selectedProduct.id) {
+          (product.options?.types || []).forEach((g) => {
+            if (!typeMap[g.name] && g.values?.[0] && !g.values[0].soldOut) {
+              typeMap[g.name] = { ...g.values[0], __type: g.name };
+            }
+          });
+        }
+        const optionsLabel = formatOptionsLabel(typeMap, selectedColor);
         await addDoc(collection(db, 'artifacts', appId, 'preorders'), {
           email: em.toLowerCase(),
           productId: product?.id || null,
           productName: product?.name || 'General interest',
           color: colorLabel(selectedColor) || null,
+          selectedTypes: typeMap,
+          optionsLabel: optionsLabel || null,
           createdAt: new Date().toISOString(),
           userId: user?.uid || null
         });
@@ -1843,13 +1857,13 @@ ${SUPPORT_EMAIL}`;
 
   const exportPreordersCsv = () => {
     const list = getFilteredPreorders();
-    const rows = [['Email', 'Product', 'ProductId', 'Colour', 'Date']];
+    const rows = [['Email', 'Product', 'ProductId', 'Options', 'Date']];
     list.forEach((r) => {
       rows.push([
         r.email || '',
         r.productName || 'General',
         r.productId || '',
-        r.color || '',
+        r.optionsLabel || formatOptionsLabel(r.selectedTypes, r.color) || r.color || '',
         r.createdAt ? new Date(r.createdAt).toISOString() : ''
       ]);
     });
@@ -2251,11 +2265,13 @@ ${SUPPORT_EMAIL}`;
     const priceAdd = Object.values(typeMap).reduce((s, v) => s + (Number(v?.priceAdd) || 0), 0);
     const unitPrice = (Number(product.price) || 0) + priceAdd;
     const typeKey = Object.keys(typeMap).sort().map((k) => `${k}:${typeMap[k].label}`).join('|');
+    const optionsLabel = formatOptionsLabel(typeMap, color);
     const customItem = {
       ...product,
       selectedColor: color,
       selectedTypes: typeMap,
       selectedType: Object.values(typeMap)[0] || null,
+      optionsLabel,
       typeKey,
       price: unitPrice,
       basePrice: product.price,
@@ -2549,6 +2565,8 @@ ${SUPPORT_EMAIL}`;
                 qty: i.qty,
                 selectedColor: i.selectedColor,
                 selectedType: i.selectedType || null,
+                selectedTypes: i.selectedTypes || null,
+                optionsLabel: i.optionsLabel || formatOptionsLabel(i.selectedTypes, i.selectedColor),
                 stockAtAdd: i.stock
               })),
               subtotal,
@@ -3797,7 +3815,22 @@ Zortius Team`;
     if (typeof c === 'object' && c.label != null) return String(c.label);
     return '';
   };
-  const colorIsSoldOut = (c, product = null) => {
+  
+  /** Human-readable option line from type map + optional colour string */
+  const formatOptionsLabel = (typeMap, color = '') => {
+    const parts = [];
+    const col = colorLabel(color);
+    if (col && col !== 'Standard' && col !== 'Default') parts.push(col);
+    const map = typeMap && typeof typeMap === 'object' ? typeMap : {};
+    Object.keys(map).forEach((name) => {
+      const v = map[name];
+      const lab = v && typeof v === 'object' ? (v.label || '') : String(v || '');
+      if (lab) parts.push(`${name}: ${lab}`);
+    });
+    return parts.join(' · ');
+  };
+
+const colorIsSoldOut = (c, product = null) => {
     if (c && typeof c === 'object') return !!c.soldOut;
     const label = typeof c === 'string' ? c : colorLabel(c);
     if (!label) return false;
@@ -5316,7 +5349,7 @@ return (
                   )}
                   {!prodIsPreorder && <p className="text-[11px] text-zinc-500">Retail item — buy when Launch control is Orders OPEN.</p>}
                 </div>
-                <input type="text" value={prodColorOption} onChange={(e) => setProdColorOption(e.target.value)} placeholder="Red, Black!, Green  (! = that colour sold out)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500/50 outline-none" />
+                <input type="text" value={prodColorOption} onChange={(e) => setProdColorOption(e.target.value)} placeholder="Optional if using Options below. Red, Black! (! = sold out)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500/50 outline-none" />
                 <textarea
                   value={prodTypeRows}
                   onChange={(e) => setProdTypeRows(e.target.value)}
@@ -5589,8 +5622,8 @@ return (
                                   <li key={ii} className="px-2.5 py-2 flex justify-between gap-2 text-zinc-300">
                                     <span className="min-w-0">
                                       <span className="text-white font-semibold">{it.name}</span>
-                                      {(it.selectedColor || it.selectedType?.label) && (
-                                        <span className="text-zinc-500"> · {[colorLabel(it.selectedColor), it.selectedType?.label].filter(Boolean).join(' · ')}</span>
+                                      {(it.optionsLabel || it.selectedColor || it.selectedType?.label || it.selectedTypes) && (
+                                        <span className="text-zinc-500"> · {it.optionsLabel || formatOptionsLabel(it.selectedTypes, it.selectedColor) || [colorLabel(it.selectedColor), it.selectedType?.label].filter(Boolean).join(' · ')}</span>
                                       )}
                                     </span>
                                     <span className="shrink-0 text-zinc-400">×{it.qty || 1} · £{Number(it.price || 0).toFixed(2)}</span>
@@ -5762,7 +5795,7 @@ return (
                         <tr>
                           <th className="px-3 py-2 font-semibold">Email</th>
                           <th className="px-3 py-2 font-semibold">Product</th>
-                          <th className="px-3 py-2 font-semibold">Colour</th>
+                          <th className="px-3 py-2 font-semibold">Options</th>
                           <th className="px-3 py-2 font-semibold">Date</th>
                         </tr>
                       </thead>
@@ -5771,7 +5804,7 @@ return (
                           <tr key={row.id} className="text-zinc-200">
                             <td className="px-3 py-2.5 break-all">{row.email}</td>
                             <td className="px-3 py-2.5">{row.productName || 'General'}</td>
-                            <td className="px-3 py-2.5 text-zinc-200">{colorLabel(row.color) || '—'}</td>
+                            <td className="px-3 py-2.5 text-zinc-200">{row.optionsLabel || formatOptionsLabel(row.selectedTypes, row.color) || colorLabel(row.color) || '—'}</td>
                             <td className="px-3 py-2.5 text-zinc-500 whitespace-nowrap">{row.createdAt ? new Date(row.createdAt).toLocaleString('en-GB') : '—'}</td>
                           </tr>
                         ))}
@@ -6877,7 +6910,7 @@ return (
                     </ul>
                   )}
 
-                  {selectedProduct.options?.colors && (
+                  {selectedProduct.options?.colors?.length > 0 && !(selectedProduct.options?.types || []).length && (
                     <div className="mb-4">
                       <span className="text-sm font-bold text-zinc-300 block mb-3">Choose colour / finish</span>
                       <div className="flex flex-wrap gap-2">
@@ -7665,7 +7698,7 @@ return (
                         <img src={item.image} alt={item.name} className="w-20 h-20 rounded-xl object-cover bg-zinc-950 border border-zinc-800 flex-shrink-0" />
                         <div>
                           <h3 className="text-base font-bold text-white">{renderSafe(item.name)}</h3>
-                          <span className="text-xs font-mono text-zinc-200 block">{colorLabel(item.selectedColor)}</span>
+                          <span className="text-xs font-mono text-zinc-200 block">{item.optionsLabel || formatOptionsLabel(item.selectedTypes, item.selectedColor) || colorLabel(item.selectedColor) || 'Standard'}</span>
                           <span className="text-sm font-semibold text-zinc-100">£{Number(item.price).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
                         </div>
                       </div>
@@ -7781,7 +7814,7 @@ return (
                   {orderSuccess.items.map((it, i) => (
                     <p key={i} className="text-zinc-300 text-xs">
                       {it.qty || 1}× {it.name}
-                      {it.selectedColor ? ` · ${colorLabel(it.selectedColor)}` : ''}
+                      {(it.optionsLabel || it.selectedColor) ? ` · ${it.optionsLabel || formatOptionsLabel(it.selectedTypes, it.selectedColor) || colorLabel(it.selectedColor)}` : ''}
                     </p>
                   ))}
                 </div>
@@ -7864,7 +7897,7 @@ return (
                             {item.image && <img src={item.image} alt="" className="w-10 h-10 rounded-lg object-cover" />}
                             <div>
                               <span className="font-bold text-white">{item.name}</span>
-                              <span className="text-zinc-200 ml-2">{colorLabel(item.selectedColor)}</span>
+                              <span className="text-zinc-200 ml-2">{item.optionsLabel || formatOptionsLabel(item.selectedTypes, item.selectedColor) || colorLabel(item.selectedColor) || 'Standard'}</span>
                               <span className="text-zinc-400 ml-2">
                                 ×{item.qty} · £{(item.price * item.qty).toFixed(2)}
                               </span>
