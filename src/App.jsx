@@ -107,7 +107,58 @@ const renderSafe = (val, fallback = '') => {
   if (val === null || val === undefined) return fallback;
   if (typeof val === 'string' || typeof val === 'number') return String(val);
   if (typeof val === 'boolean') return val ? 'true' : 'false';
+  // Never pass {label, soldOut} (or any object) as a React child
+  if (typeof val === 'object') {
+    if (val.label != null) return String(val.label);
+    if (val.name != null) return String(val.name);
+    return fallback;
+  }
   return fallback;
+};
+
+/** Keep product option shapes safe for UI (colours may be string or {label,soldOut}) */
+const normalizeProduct = (p) => {
+  if (!p || typeof p !== 'object') return p;
+  const rawColors = p.options?.colors;
+  const colorSoldOut = [];
+  const colors = Array.isArray(rawColors)
+    ? rawColors.map((c) => {
+        if (typeof c === 'string') {
+          const sold = /!$/.test(c) || /\(sold\s*out\)$/i.test(c);
+          const label = c.replace(/!$/, '').replace(/\s*\(sold\s*out\)$/i, '').trim() || c;
+          if (sold) colorSoldOut.push(label);
+          return label;
+        }
+        if (c && typeof c === 'object') {
+          const label = String(c.label != null ? c.label : '');
+          if (c.soldOut) colorSoldOut.push(label);
+          return label;
+        }
+        return String(c || '');
+      }).filter(Boolean)
+    : [];
+  const types = Array.isArray(p.options?.types)
+    ? p.options.types.map((g) => ({
+        name: g?.name || 'Option',
+        values: Array.isArray(g?.values)
+          ? g.values.map((v) => ({
+              label: String(v?.label != null ? v.label : v || ''),
+              priceAdd: Number(v?.priceAdd) || 0,
+              mediaIndex: Number.isFinite(Number(v?.mediaIndex)) ? Number(v.mediaIndex) : 0,
+              soldOut: !!v?.soldOut
+            }))
+          : []
+      }))
+    : [];
+  return {
+    ...p,
+    options: {
+      ...(p.options || {}),
+      colors,
+      colorSoldOut: Array.from(new Set([...(p.options?.colorSoldOut || []), ...colorSoldOut])),
+      types
+    }
+  };
 };
 
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'zortius-v2';
@@ -512,7 +563,7 @@ export default function App() {
   useEffect(() => {
     if (!db) return;
     const unsub = onSnapshot(collection(db, 'artifacts', appId, 'products'), (snapshot) => {
-      if (!snapshot.empty) setProducts(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      if (!snapshot.empty) setProducts(snapshot.docs.map((d) => normalizeProduct({ id: d.id, ...d.data() })));
     });
     return () => unsub();
   }, []);
@@ -850,8 +901,8 @@ export default function App() {
           setSelectedProduct(foundProduct);
           if (foundProduct.options?.colors?.length) {
           const cols = foundProduct.options.colors;
-          const firstOk = cols.find((col) => !(typeof col === 'object' && col.soldOut)) || cols[0];
-          setSelectedColor(typeof firstOk === 'string' ? firstOk : firstOk.label);
+          const firstOk = cols.find((col) => !colorIsSoldOut(col, foundProduct)) || cols[0];
+          setSelectedColor(typeof firstOk === 'string' ? firstOk : (firstOk?.label || String(firstOk || 'Standard')));
         }
         }
       } else if (path === '/shop' || path === '/') {
@@ -906,7 +957,7 @@ export default function App() {
           email: em.toLowerCase(),
           productId: product?.id || null,
           productName: product?.name || 'General interest',
-          color: selectedColor || null,
+          color: colorLabel(selectedColor) || null,
           createdAt: new Date().toISOString(),
           userId: user?.uid || null
         });
@@ -2102,7 +2153,7 @@ ${SUPPORT_EMAIL}`;
     }
     setSelectedProduct(product);
     setProductGalleryIndex(0);
-    if (product?.options?.colors?.length) setSelectedColor((() => { const cols = product.options?.colors || []; const first = cols.find((col) => !(typeof col === 'object' && col.soldOut)) || cols[0]; return typeof first === 'string' ? first : (first?.label || 'Standard'); })());
+    if (product?.options?.colors?.length) setSelectedColor((() => { const cols = product.options?.colors || []; const first = cols.find((col) => !colorIsSoldOut(col, product)) || cols[0]; return typeof first === 'string' ? first : (first?.label || 'Standard'); })());
     else setSelectedColor('Standard');
     const groups = product?.options?.types || [];
     if (groups.length && groups[0].values?.length) {
@@ -3746,12 +3797,34 @@ Zortius Team`;
     if (typeof c === 'object' && c.label != null) return String(c.label);
     return '';
   };
-  const colorIsSoldOut = (c) => {
+  const colorIsSoldOut = (c, product = null) => {
     if (c && typeof c === 'object') return !!c.soldOut;
-    return false;
+    const label = typeof c === 'string' ? c : colorLabel(c);
+    if (!label) return false;
+    const prod = product || selectedProduct;
+    const soldList = prod?.options?.colorSoldOut || [];
+    return soldList.includes(label);
   };
 
-const handleSaveProduct = async (e) => {
+  useEffect(() => {
+    if (selectedColor != null && typeof selectedColor === 'object') {
+      setSelectedColor(colorLabel(selectedColor) || 'Standard');
+    }
+  }, [selectedColor]);
+
+  useEffect(() => {
+    if (!Array.isArray(cart) || !cart.length) return;
+    if (!cart.some((i) => i && typeof i.selectedColor === 'object')) return;
+    setCart((prev) =>
+      prev.map((i) =>
+        typeof i.selectedColor === 'object'
+          ? { ...i, selectedColor: colorLabel(i.selectedColor) || 'Standard' }
+          : i
+      )
+    );
+  }, [cart]);
+
+  const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (!db || !isAdmin) return;
     if (prodIsPreorder && prodPreorderStatus === 'scheduled') {
@@ -3793,7 +3866,10 @@ const handleSaveProduct = async (e) => {
       reviewsCount: 1,
       specs: ['ZORTIUS Certified', 'High Throughput'],
       options: {
-        colors: colorList.length ? colorList : [{ label: 'Default', soldOut: false }],
+        colors: (colorList.length ? colorList : [{ label: 'Default', soldOut: false }]).map((c) =>
+          typeof c === 'string' ? c : { label: c.label, soldOut: !!c.soldOut }
+        ),
+        colorSoldOut: (colorList.length ? colorList : []).filter((c) => typeof c === 'object' && c.soldOut).map((c) => c.label),
         types: parseTypeGroups(prodTypeRows)
       },
       isPreorder: !!prodIsPreorder,
@@ -5280,10 +5356,12 @@ return (
                           setProdVideo(p.videoUrl || '');
                           setProdDesc(p.description || '');
                           setProdColorOption(
-                            (p.options?.colors || [{ label: 'Default', soldOut: false }])
+                            (p.options?.colors || ['Default'])
                               .map((col) => {
-                                const label = typeof col === 'string' ? col : col.label;
-                                const sold = typeof col === 'object' && col.soldOut;
+                                const label = typeof col === 'string' ? col : (col?.label || '');
+                                const sold =
+                                  (typeof col === 'object' && col.soldOut) ||
+                                  (p.options?.colorSoldOut || []).includes(label);
                                 return sold ? `${label}!` : label;
                               })
                               .join(', ')
@@ -5693,7 +5771,7 @@ return (
                           <tr key={row.id} className="text-zinc-200">
                             <td className="px-3 py-2.5 break-all">{row.email}</td>
                             <td className="px-3 py-2.5">{row.productName || 'General'}</td>
-                            <td className="px-3 py-2.5 text-zinc-200">{row.color || '—'}</td>
+                            <td className="px-3 py-2.5 text-zinc-200">{colorLabel(row.color) || '—'}</td>
                             <td className="px-3 py-2.5 text-zinc-500 whitespace-nowrap">{row.createdAt ? new Date(row.createdAt).toLocaleString('en-GB') : '—'}</td>
                           </tr>
                         ))}
@@ -6685,7 +6763,7 @@ return (
                       <button
                         onClick={(e) => {
                         e.stopPropagation();
-                        if (product.options?.colors?.length) setSelectedColor((() => { const cols = product.options?.colors || []; const first = cols.find((col) => !(typeof col === 'object' && col.soldOut)) || cols[0]; return typeof first === 'string' ? first : (first?.label || 'Standard'); })());
+                        if (product.options?.colors?.length) setSelectedColor((() => { const cols = product.options?.colors || []; const first = cols.find((col) => !colorIsSoldOut(col, product)) || cols[0]; return typeof first === 'string' ? first : (first?.label || 'Standard'); })());
                           addToCart(product);
                         }}
                         className="px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
