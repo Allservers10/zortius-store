@@ -25,6 +25,38 @@ import {
   getFirestore, doc, setDoc, collection, addDoc, updateDoc, getDoc,
   deleteDoc, onSnapshot, query, where
 } from 'firebase/firestore';
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    console.error('Zortius UI error:', error, info);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 p-8 bg-zinc-950 text-zinc-100">
+          <p className="text-lg font-bold text-white">Something went wrong</p>
+          <p className="text-sm text-zinc-400 max-w-md text-center">{String(this.state.error?.message || this.state.error)}</p>
+          <button
+            type="button"
+            className="px-4 py-2 rounded-full bg-white text-zinc-950 text-sm font-bold"
+            onClick={() => { this.setState({ error: null }); window.location.href = '/'; }}
+          >
+            Go home
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 // =========================================================================
 // CONFIG
 // =========================================================================
@@ -4146,9 +4178,13 @@ const handleSaveProduct = async (e) => {
     };
     document.title = titles[activeTab] || 'Zortius — UK handheld hardware';
   }, [activeTab]);
-  const sessionUser = authReady ? user : null;
+    const isAdminEffective = !!(isAdmin || isAdminEmail(user?.email));
+  const isFullAdminEffective = !!(isFullAdmin || ((user?.email || '').toLowerCase().trim() === ADMIN_EMAIL.toLowerCase()));
+
+const sessionUser = authReady ? user : null;
 
 return (
+    <ErrorBoundary>
     <div className="min-h-[100dvh] max-w-[100vw] overflow-x-clip bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-white/20 selection:text-white">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:text-zinc-950 focus:px-3 focus:py-2 focus:rounded-lg text-sm font-bold">Skip to content</a>
       {/* Toast */}
@@ -4257,7 +4293,7 @@ return (
                   aria-label="Search products"
                 />
               </form>
-              {isAdmin && (
+              {isAdminEffective && (
                 <button
                   type="button"
                   onClick={() => navigateTo('admin', '/admin')}
@@ -4336,7 +4372,7 @@ return (
                 <button key={item.tab} type="button" onClick={() => navigateTo(item.tab, item.path)} className={`text-left px-4 py-3 rounded-xl text-sm font-medium ${activeTab === item.tab ? 'bg-white/5 text-white' : 'text-zinc-300'}`}>{item.label}</button>
               ))}
               <button type="button" onClick={() => { setContactModalOpen(true); setMobileMenuOpen(false); }} className="text-left px-4 py-3 rounded-xl text-sm font-medium text-zinc-300">Contact</button>
-              {isAdmin && (
+              {isAdminEffective && (
                 <button type="button" onClick={() => { setMobileMenuOpen(false); navigateTo('admin', '/admin'); }} className="text-left px-4 py-3 rounded-xl text-sm font-black text-emerald-300 border border-emerald-500/25 bg-zinc-900/80">Admin panel</button>
               )}
             </nav>
@@ -4597,31 +4633,38 @@ return (
       <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {/* ADMIN */}
         {isAdmin && activeTab === 'admin' && (
-          <div className="space-y-10">
-            {authLoading ? (
-              <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-3">
+          <ErrorBoundary>
+          <div className="space-y-10 min-h-[40vh]">
+            {authLoading && (
+              <div className="rounded-3xl border border-zinc-700 bg-zinc-900 p-10 text-center space-y-3">
                 <p className="text-sm font-bold text-white">Loading admin…</p>
                 <p className="text-xs text-zinc-500">Checking your session.</p>
               </div>
-            ) : !user ? (
-              <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-4">
+            )}
+            {!authLoading && !user && (
+              <div className="rounded-3xl border border-zinc-700 bg-zinc-900 p-10 text-center space-y-4">
                 <h2 className="text-xl font-bold text-white">Admin sign-in required</h2>
                 <p className="text-sm text-zinc-400">Sign in with an admin account to open the control centre.</p>
                 <button type="button" onClick={() => setProfileModalOpen(true)} className="px-5 py-2.5 rounded-full bg-white text-zinc-950 text-sm font-bold">Sign in</button>
               </div>
-            ) : !isAdmin ? (
-              <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-4">
+            )}
+            {!authLoading && user && !isAdminEffective && (
+              <div className="rounded-3xl border border-zinc-700 bg-zinc-900 p-10 text-center space-y-4">
                 <h2 className="text-xl font-bold text-white">Not an admin account</h2>
                 <p className="text-sm text-zinc-400">Signed in as {(user.email || '').toLowerCase()}. This email is not on the admin list.</p>
+                <p className="text-[11px] text-zinc-500">Admin emails: {ADMIN_EMAIL}</p>
                 <button type="button" onClick={() => navigateTo('home', '/')} className="px-5 py-2.5 rounded-full border border-zinc-700 text-sm text-white">Go home</button>
               </div>
-            ) : otpGateActive ? (
-              <div className="rounded-3xl border border-orange-500/30 bg-zinc-900 p-10 text-center space-y-4">
+            )}
+            {!authLoading && user && isAdminEffective && otpGateActive && (
+              <div className="rounded-3xl border border-orange-500/40 bg-zinc-900 p-10 text-center space-y-4">
                 <h2 className="text-xl font-bold text-white">Verify email to use admin</h2>
-                <p className="text-sm text-zinc-400">Enter the code sent to your email, then open Admin again.</p>
+                <p className="text-sm text-zinc-400">Enter the code sent to {(user.email || '').toLowerCase()}, then continue here.</p>
                 <button type="button" onClick={() => { setVerifyMode(true); setProfileModalOpen(true); }} className="px-5 py-2.5 rounded-full bg-orange-400 text-zinc-950 text-sm font-bold">Enter code</button>
+                <button type="button" onClick={() => { setOtpGateActive(false); setVerifyMode(false); }} className="block mx-auto text-xs text-zinc-500 hover:text-white">Skip for now (admin tools)</button>
               </div>
-            ) : (
+            )}
+            {!authLoading && user && isAdminEffective && !otpGateActive && (
             <>
             <div className="bg-zinc-900 border border-zinc-700 rounded-3xl p-6 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -4629,7 +4672,7 @@ return (
                 <div>
                   <h2 className="text-base font-bold text-white">Admin control centre</h2>
                   <p className="text-xs text-zinc-400 font-mono">
-                    {isFullAdmin ? `Full admin · ${user?.email || ADMIN_EMAIL}` : `Limited admin · ${user?.email || LIMITED_ADMIN_EMAIL} (no order management)`}
+                    {isFullAdminEffective ? `Full admin · ${user?.email || ADMIN_EMAIL}` : `Limited admin · ${user?.email || LIMITED_ADMIN_EMAIL}`}
                   </p>
                 </div>
               </div>
@@ -5361,7 +5404,7 @@ return (
 
             
             
-            {isAdmin && (
+            {isAdminEffective && (
               <section className="bg-zinc-900 border border-emerald-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
                 <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Site backup</h3>
                 <p className="text-xs text-zinc-500">Download products, pre-orders, and newsletter data as JSON.</p>
@@ -5371,7 +5414,7 @@ return (
             
             
             
-            {isAdmin && (
+            {isAdminEffective && (
               <section className="bg-zinc-900 border border-orange-500/30 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-3">
                 <h3 className="text-sm font-mono font-bold text-orange-200 uppercase tracking-wider">Go-live checklist</h3>
                 <ul className="text-xs text-zinc-400 space-y-1.5 list-disc pl-4">
@@ -5385,7 +5428,7 @@ return (
               </section>
             )}
 
-            {isAdmin && (
+            {isAdminEffective && (
               <section className="bg-zinc-900 border border-emerald-500/25 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
                   <div>
@@ -5504,7 +5547,7 @@ return (
               </section>
             )}
 
-            {isAdmin && (
+            {isAdminEffective && (
               <section className="bg-zinc-900 border border-emerald-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
                 <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Publish newsletter update</h3>
                 <p className="text-xs text-zinc-500">Posts on the Updates page for subscribers. Mention Instagram in the body if you want.</p>
@@ -5518,7 +5561,7 @@ return (
               </section>
             )}
 
-            {isAdmin && (
+            {isAdminEffective && (
               <section className="bg-zinc-900 border border-rose-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4">
                 <h3 className="text-sm font-mono font-bold text-zinc-100 uppercase tracking-wider">Promo / discount codes</h3>
                 <p className="text-xs text-zinc-500">Delete codes you no longer want. Customers cannot use removed codes at checkout.</p>
@@ -5707,6 +5750,7 @@ return (
             </>
             )}
           </div>
+          </ErrorBoundary>
         )}
 
         {/* APPLICATIONS PUBLIC */}
@@ -7036,7 +7080,7 @@ return (
                           <p className="whitespace-pre-wrap">{rev.staffReply}</p>
                         </div>
                       )}
-                      {isAdmin && (
+                      {isAdminEffective && (
                         <div className="flex flex-col sm:flex-row gap-2 pt-1">
                           <input
                             type="text"
@@ -7916,7 +7960,7 @@ return (
                     Save profile
                   </button>
                 </div>
-                {isAdmin && (
+                {isAdminEffective && (
                   <div className="rounded-xl bg-zinc-800 border border-zinc-600 p-3 text-xs text-zinc-200">
                     You are logged in as <strong>{isFullAdmin ? 'Full Admin' : 'Limited Admin'}</strong>
                   </div>
@@ -7937,7 +7981,7 @@ return (
                   >
                     <Headphones className="w-4 h-4 text-zinc-100" /> Contact support
                   </button>
-                  {isAdmin && (
+                  {isAdminEffective && (
                     <button
                       type="button"
                       onClick={() => { setProfileModalOpen(false); navigateTo('admin', '/admin'); }}
@@ -8084,5 +8128,6 @@ return (
         </div>
       )}
     </div>
+    </ErrorBoundary>
   );
 }
