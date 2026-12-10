@@ -364,15 +364,14 @@ export default function App() {
         setContactEmail(currentUser.email || '');
         setContactName(currentUser.displayName || currentUser.email?.split('@')[0] || '');
         setShipFullName(currentUser.displayName || currentUser.email?.split('@')[0] || '');
+        // Always derive admin from email (OTP no longer strips admin — that caused blank /admin)
+        setIsAdmin(isAdminEmail(em));
+        setIsFullAdmin(em === ADMIN_EMAIL.toLowerCase());
         if (isOtpUnlocked(currentUser.uid)) {
-          setIsAdmin(isAdminEmail(em));
-          setIsFullAdmin(em === ADMIN_EMAIL.toLowerCase());
           setOtpGateActive(false);
           setVerifyMode(false);
         } else {
           // New login only — code once, then remembered until sign-out
-          setIsAdmin(false);
-          setIsFullAdmin(false);
           setOtpGateActive(true);
           setVerifyMode(true);
           setPendingVerifyEmail(em);
@@ -4114,17 +4113,10 @@ const handleSaveProduct = async (e) => {
 
   // Non-admins must not open /admin — show 404, no "admin" label in UI for them
   useEffect(() => {
+    // Stay on /admin and show in-page message — never blank the shell
     if (authLoading) return;
     if (activeTab !== 'admin') return;
-    if (isAdmin) return;
-    // Not an admin: leave admin route without killing the whole shell
-    setActiveTab(user ? 'notfound' : 'home');
-    if (window.location.pathname === '/admin') {
-      window.history.replaceState({}, '', user ? '/404' : '/');
-    }
-    if (!user) {
-      setProfileModalOpen(true);
-    }
+    // Keep route; UI handles !user / !isAdmin / OTP
   }, [activeTab, isAdmin, authLoading, user]);
 
   useEffect(() => {
@@ -4604,15 +4596,40 @@ return (
       {/* MAIN */}
       <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {/* ADMIN */}
-        {isAdmin && activeTab === 'admin' && isAdmin && (
+        {isAdmin && activeTab === 'admin' && (
           <div className="space-y-10">
-            <div className="bg-zinc-800 border border-zinc-600 rounded-3xl p-6 flex items-center justify-between">
+            {authLoading ? (
+              <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-3">
+                <p className="text-sm font-bold text-white">Loading admin…</p>
+                <p className="text-xs text-zinc-500">Checking your session.</p>
+              </div>
+            ) : !user ? (
+              <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-4">
+                <h2 className="text-xl font-bold text-white">Admin sign-in required</h2>
+                <p className="text-sm text-zinc-400">Sign in with an admin account to open the control centre.</p>
+                <button type="button" onClick={() => setProfileModalOpen(true)} className="px-5 py-2.5 rounded-full bg-white text-zinc-950 text-sm font-bold">Sign in</button>
+              </div>
+            ) : !isAdmin ? (
+              <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-4">
+                <h2 className="text-xl font-bold text-white">Not an admin account</h2>
+                <p className="text-sm text-zinc-400">Signed in as {(user.email || '').toLowerCase()}. This email is not on the admin list.</p>
+                <button type="button" onClick={() => navigateTo('home', '/')} className="px-5 py-2.5 rounded-full border border-zinc-700 text-sm text-white">Go home</button>
+              </div>
+            ) : otpGateActive ? (
+              <div className="rounded-3xl border border-orange-500/30 bg-zinc-900 p-10 text-center space-y-4">
+                <h2 className="text-xl font-bold text-white">Verify email to use admin</h2>
+                <p className="text-sm text-zinc-400">Enter the code sent to your email, then open Admin again.</p>
+                <button type="button" onClick={() => { setVerifyMode(true); setProfileModalOpen(true); }} className="px-5 py-2.5 rounded-full bg-orange-400 text-zinc-950 text-sm font-bold">Enter code</button>
+              </div>
+            ) : (
+            <>
+            <div className="bg-zinc-900 border border-zinc-700 rounded-3xl p-6 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <Lock className="w-6 h-6 text-zinc-100" />
+                <Lock className="w-6 h-6 text-emerald-400" />
                 <div>
-                  <h2 className="text-base font-bold text-zinc-200">ADMIN CONTROL CENTER</h2>
+                  <h2 className="text-base font-bold text-white">Admin control centre</h2>
                   <p className="text-xs text-zinc-400 font-mono">
-                    {isFullAdmin ? `Full Admin · ${ADMIN_EMAIL}` : `Limited Admin · ${LIMITED_ADMIN_EMAIL} (no order management)`}
+                    {isFullAdmin ? `Full admin · ${user?.email || ADMIN_EMAIL}` : `Limited admin · ${user?.email || LIMITED_ADMIN_EMAIL} (no order management)`}
                   </p>
                 </div>
               </div>
@@ -5687,6 +5704,8 @@ return (
 
             {/* ORDERS — FULL ADMIN ONLY */}
             
+            </>
+            )}
           </div>
         )}
 
