@@ -246,6 +246,27 @@ export default function App() {
 
   // Products & Discounts
   const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [studioGames, setStudioGames] = useState([]);
+  const [studioPatches, setStudioPatches] = useState([]);
+  const [studioBetas, setStudioBetas] = useState([]);
+  const [studioHero, setStudioHero] = useState({ title: 'Zortius Studios', tagline: 'Games built for focus.', trailerUrl: '', bannerUrl: '' });
+  const [studioTab, setStudioTab] = useState('games'); // games | upcoming | downloads | trailers | patches | beta
+  const [sgTitle, setSgTitle] = useState('');
+  const [sgDesc, setSgDesc] = useState('');
+  const [sgCover, setSgCover] = useState('');
+  const [sgTrailer, setSgTrailer] = useState('');
+  const [sgDownload, setSgDownload] = useState('');
+  const [sgStatus, setSgStatus] = useState('released'); // released | upcoming | beta
+  const [sgPlatforms, setSgPlatforms] = useState('Windows, Mac');
+  const [sgEditingId, setSgEditingId] = useState(null);
+  const [spGameId, setSpGameId] = useState('');
+  const [spTitle, setSpTitle] = useState('');
+  const [spBody, setSpBody] = useState('');
+  const [spVersion, setSpVersion] = useState('');
+  const [betaGameId, setBetaGameId] = useState('');
+  const [betaEmail, setBetaEmail] = useState('');
+  const [betaNote, setBetaNote] = useState('');
+  const [isStudiosHost, setIsStudiosHost] = useState(false);
   const [discounts, setDiscounts] = useState([
     { id: 'ZORTIUS20', code: 'ZORTIUS20', percent: 20, active: true },
     { id: 'CYBER100', code: 'CYBER100', fixed: 100, active: true }
@@ -559,6 +580,21 @@ export default function App() {
     } catch (_) {}
   }, [cart]);
 
+
+  useEffect(() => {
+    try {
+      const host = (window.location.hostname || '').toLowerCase();
+      const studios = host === 'studios.zortius.com' || host.startsWith('studios.');
+      setIsStudiosHost(studios);
+      if (studios) {
+        const path = window.location.pathname || '/';
+        if (path === '/' || path === '') {
+          setActiveTab('studios');
+        }
+      }
+    } catch (_) {}
+  }, []);
+
   // -------------------- FIRESTORE SYNC --------------------
   useEffect(() => {
     if (!db) return;
@@ -567,6 +603,47 @@ export default function App() {
     });
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(collection(db, 'artifacts', appId, 'studioGames'), (snap) => {
+      setStudioGames(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.sort || 0) - (a.sort || 0) || String(a.title||'').localeCompare(String(b.title||''))));
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(collection(db, 'artifacts', appId, 'studioPatches'), (snap) => {
+      setStudioPatches(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.createdAt||'').localeCompare(String(a.createdAt||''))));
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(collection(db, 'artifacts', appId, 'studioBetas'), (snap) => {
+      setStudioBetas(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.createdAt||'').localeCompare(String(a.createdAt||''))));
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(doc(db, 'artifacts', appId, 'public_data', 'studio'), (snap) => {
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        setStudioHero({
+          title: d.title || 'Zortius Studios',
+          tagline: d.tagline || 'Games built for focus.',
+          trailerUrl: d.trailerUrl || '',
+          bannerUrl: d.bannerUrl || ''
+        });
+      }
+    });
+    return () => unsub();
+  }, []);
+
 
   useEffect(() => {
     if (!db) return;
@@ -810,6 +887,7 @@ export default function App() {
     const clean = (path || '/').replace(/\/$/, '') || '/';
     if (clean === '/' || clean === '/home') return 'home';
     if (clean === '/admin') return 'admin';
+    if (clean === '/studios' || clean.startsWith('/studios/')) return 'studios';
     if (clean === '/shop' || clean.startsWith('/shop/')) return 'shop';
     if (clean === '/cart') return 'cart';
     if (clean === '/account/orders') return 'orders';
@@ -944,7 +1022,120 @@ export default function App() {
   };
 
 
-  const handlePreorder = async (product = null) => {
+  
+  const saveStudioHero = async () => {
+    if (!db || !isAdmin) return;
+    await setDoc(doc(db, 'artifacts', appId, 'public_data', 'studio'), { ...studioHero, updatedAt: new Date().toISOString() }, { merge: true });
+    showNotification('Studios homepage saved');
+  };
+
+  const saveStudioGame = async (e) => {
+    e?.preventDefault?.();
+    if (!db || !isAdmin) return;
+    if (!sgTitle.trim()) {
+      showNotification('Game title required', 'error');
+      return;
+    }
+    const payload = {
+      title: sgTitle.trim(),
+      description: sgDesc.trim(),
+      coverUrl: sgCover.trim(),
+      trailerUrl: sgTrailer.trim(),
+      downloadUrl: sgDownload.trim(),
+      status: sgStatus || 'released',
+      platforms: (sgPlatforms || '').split(',').map((x) => x.trim()).filter(Boolean),
+      updatedAt: new Date().toISOString()
+    };
+    if (sgEditingId) {
+      await updateDoc(doc(db, 'artifacts', appId, 'studioGames', sgEditingId), payload);
+      showNotification('Game updated');
+    } else {
+      await addDoc(collection(db, 'artifacts', appId, 'studioGames'), { ...payload, createdAt: new Date().toISOString(), sort: Date.now() });
+      showNotification('Game added');
+    }
+    setSgEditingId(null);
+    setSgTitle('');
+    setSgDesc('');
+    setSgCover('');
+    setSgTrailer('');
+    setSgDownload('');
+    setSgStatus('released');
+    setSgPlatforms('Windows, Mac');
+  };
+
+  const editStudioGame = (g) => {
+    setSgEditingId(g.id);
+    setSgTitle(g.title || '');
+    setSgDesc(g.description || '');
+    setSgCover(g.coverUrl || '');
+    setSgTrailer(g.trailerUrl || '');
+    setSgDownload(g.downloadUrl || '');
+    setSgStatus(g.status || 'released');
+    setSgPlatforms((g.platforms || []).join(', '));
+  };
+
+  const deleteStudioGame = async (id) => {
+    if (!db || !isAdmin || !id) return;
+    if (!window.confirm('Delete this game?')) return;
+    await deleteDoc(doc(db, 'artifacts', appId, 'studioGames', id));
+    showNotification('Game deleted');
+  };
+
+  const saveStudioPatch = async (e) => {
+    e?.preventDefault?.();
+    if (!db || !isAdmin) return;
+    if (!spTitle.trim() || !spBody.trim()) {
+      showNotification('Patch title and notes required', 'error');
+      return;
+    }
+    await addDoc(collection(db, 'artifacts', appId, 'studioPatches'), {
+      title: spTitle.trim(),
+      body: spBody.trim(),
+      version: spVersion.trim() || '',
+      gameId: spGameId || null,
+      gameTitle: (studioGames.find((g) => g.id === spGameId) || {}).title || '',
+      createdAt: new Date().toISOString()
+    });
+    setSpTitle('');
+    setSpBody('');
+    setSpVersion('');
+    showNotification('Patch notes published');
+  };
+
+  const deleteStudioPatch = async (id) => {
+    if (!db || !isAdmin || !id) return;
+    await deleteDoc(doc(db, 'artifacts', appId, 'studioPatches', id));
+    showNotification('Patch deleted');
+  };
+
+  const submitStudioBeta = async (e) => {
+    e?.preventDefault?.();
+    const em = (betaEmail || user?.email || '').trim().toLowerCase();
+    if (!em.includes('@')) {
+      showNotification('Enter a valid email', 'error');
+      return;
+    }
+    if (!db) return;
+    await addDoc(collection(db, 'artifacts', appId, 'studioBetas'), {
+      email: em,
+      gameId: betaGameId || null,
+      gameTitle: (studioGames.find((g) => g.id === betaGameId) || {}).title || 'General',
+      note: (betaNote || '').trim(),
+      createdAt: new Date().toISOString(),
+      userId: user?.uid || null
+    });
+    showNotification('You are on the beta list');
+    setBetaNote('');
+    if (!user) setBetaEmail('');
+  };
+
+  const deleteStudioBeta = async (id) => {
+    if (!db || !isAdmin || !id) return;
+    await deleteDoc(doc(db, 'artifacts', appId, 'studioBetas', id));
+    showNotification('Beta signup removed');
+  };
+
+const handlePreorder = async (product = null) => {
     const em = (waitlistEmail || user?.email || '').trim();
     if (!em || !em.includes('@')) {
       showNotification('Enter your email to pre-order / join the list.', 'error');
@@ -4281,6 +4472,7 @@ const colorIsSoldOut = (c, product = null) => {
   useEffect(() => {
     const titles = {
       home: 'Zortius — UK handheld hardware',
+      studios: 'Zortius Studios — Games',
       shop: 'Shop — Zortius',
       cart: 'Basket — Zortius',
       wishlist: 'Wishlist — Zortius',
@@ -4348,6 +4540,7 @@ return (
               {[
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
+                { tab: 'studios', path: '/studios', label: 'Studios' },
                 { tab: 'blog', path: '/blog', label: 'Blog' },
                 { tab: 'applications', path: '/careers', label: 'Careers' },
                 { tab: 'forum', path: '/forum', label: 'Forum' },
@@ -4485,6 +4678,7 @@ return (
               {[
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
+                { tab: 'studios', path: '/studios', label: 'Studios' },
                 { tab: 'blog', path: '/blog', label: 'Blog' },
                 { tab: 'socials', path: '/socials', label: 'Socials' },
                 ...(newsletterSubscribed || isAdmin ? [{ tab: 'newsletter', path: '/newsletter', label: 'Updates' }] : []),
@@ -5872,6 +6066,81 @@ return (
                 </div>
               </section>
             )}
+
+
+            {/* ZORTIUS STUDIOS */}
+            <section className="bg-zinc-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 space-y-6">
+              <div>
+                <h3 className="text-lg font-black text-white">Zortius Studios</h3>
+                <p className="text-xs text-zinc-400 mt-1">Controls <strong className="text-zinc-200">studios.zortius.com</strong> and /studios — games, downloads, trailers, patch notes, beta list.</p>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input value={studioHero.title} onChange={(e) => setStudioHero((h) => ({ ...h, title: e.target.value }))} placeholder="Studios title" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+                <input value={studioHero.tagline} onChange={(e) => setStudioHero((h) => ({ ...h, tagline: e.target.value }))} placeholder="Tagline" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+                <input value={studioHero.bannerUrl} onChange={(e) => setStudioHero((h) => ({ ...h, bannerUrl: e.target.value }))} placeholder="Banner image URL" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
+                <input value={studioHero.trailerUrl} onChange={(e) => setStudioHero((h) => ({ ...h, trailerUrl: e.target.value }))} placeholder="Featured trailer URL (YouTube/mp4)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
+                <button type="button" onClick={saveStudioHero} className="sm:col-span-2 py-2.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-bold">Save studios homepage</button>
+              </div>
+              <form onSubmit={saveStudioGame} className="grid sm:grid-cols-2 gap-3 border-t border-zinc-800 pt-4">
+                <p className="sm:col-span-2 text-[10px] uppercase tracking-widest text-zinc-500 font-bold">{sgEditingId ? 'Edit game' : 'Add game'}</p>
+                <input required value={sgTitle} onChange={(e) => setSgTitle(e.target.value)} placeholder="Game title" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+                <select value={sgStatus} onChange={(e) => setSgStatus(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+                  <option value="released">Released (download)</option>
+                  <option value="upcoming">Upcoming</option>
+                  <option value="beta">Beta</option>
+                </select>
+                <input value={sgCover} onChange={(e) => setSgCover(e.target.value)} placeholder="Cover image URL" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
+                <input value={sgTrailer} onChange={(e) => setSgTrailer(e.target.value)} placeholder="Trailer URL" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+                <input value={sgDownload} onChange={(e) => setSgDownload(e.target.value)} placeholder="Download URL" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+                <input value={sgPlatforms} onChange={(e) => setSgPlatforms(e.target.value)} placeholder="Platforms (comma)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
+                <textarea value={sgDesc} onChange={(e) => setSgDesc(e.target.value)} placeholder="Description" rows={3} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
+                <button type="submit" className="py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-bold">{sgEditingId ? 'Update game' : 'Publish game'}</button>
+                {sgEditingId && <button type="button" onClick={() => { setSgEditingId(null); setSgTitle(''); setSgDesc(''); setSgCover(''); setSgTrailer(''); setSgDownload(''); }} className="py-2.5 rounded-xl border border-zinc-700 text-xs text-zinc-300">Cancel edit</button>}
+              </form>
+              <div className="space-y-2">
+                {studioGames.map((g) => (
+                  <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 text-xs border border-zinc-800 rounded-xl px-3 py-2">
+                    <div>
+                      <span className="font-bold text-white">{g.title}</span>
+                      <span className="text-zinc-500 ml-2">{g.status}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => editStudioGame(g)} className="text-emerald-400">Edit</button>
+                      <button type="button" onClick={() => deleteStudioGame(g.id)} className="text-rose-400">Delete</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <form onSubmit={saveStudioPatch} className="grid sm:grid-cols-2 gap-3 border-t border-zinc-800 pt-4">
+                <p className="sm:col-span-2 text-[10px] uppercase tracking-widest text-zinc-500 font-bold">Patch notes</p>
+                <select value={spGameId} onChange={(e) => setSpGameId(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+                  <option value="">All games</option>
+                  {studioGames.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+                </select>
+                <input value={spVersion} onChange={(e) => setSpVersion(e.target.value)} placeholder="Version e.g. 1.2.0" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+                <input required value={spTitle} onChange={(e) => setSpTitle(e.target.value)} placeholder="Patch title" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
+                <textarea required value={spBody} onChange={(e) => setSpBody(e.target.value)} placeholder="Patch notes body" rows={3} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
+                <button type="submit" className="py-2.5 rounded-xl bg-orange-400 text-zinc-950 text-xs font-bold sm:col-span-2">Publish patch notes</button>
+              </form>
+              <div className="space-y-2">
+                {studioPatches.slice(0, 12).map((p) => (
+                  <div key={p.id} className="flex justify-between gap-2 text-xs border border-zinc-800 rounded-xl px-3 py-2">
+                    <span className="text-zinc-200"><strong className="text-white">{p.title}</strong> {p.version && <span className="text-zinc-500">v{p.version}</span>} {p.gameTitle && <span className="text-zinc-500">· {p.gameTitle}</span>}</span>
+                    <button type="button" onClick={() => deleteStudioPatch(p.id)} className="text-rose-400">Delete</button>
+                  </div>
+                ))}
+              </div>
+              <div className="border-t border-zinc-800 pt-4 space-y-2">
+                <p className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">Beta signups ({studioBetas.length})</p>
+                {studioBetas.slice(0, 30).map((b) => (
+                  <div key={b.id} className="flex justify-between gap-2 text-xs border border-zinc-800 rounded-xl px-3 py-2">
+                    <span className="text-zinc-300">{b.email} · {b.gameTitle || 'General'} {b.note && <span className="text-zinc-500">— {b.note}</span>}</span>
+                    <button type="button" onClick={() => deleteStudioBeta(b.id)} className="text-rose-400">Remove</button>
+                  </div>
+                ))}
+                {studioBetas.length === 0 && <p className="text-xs text-zinc-500">No beta signups yet.</p>}
+              </div>
+            </section>
 
             {/* ORDERS — FULL ADMIN ONLY */}
             
@@ -7458,7 +7727,144 @@ return (
           </div>
         )}
 
-        {activeTab === 'notfound' && (
+        
+        {activeTab === 'studios' && (
+          <div className="max-w-6xl mx-auto space-y-12 pb-16">
+            <section className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900">
+              {studioHero.bannerUrl ? (
+                <img src={studioHero.bannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover opacity-30" />
+              ) : null}
+              <div className="relative p-8 sm:p-12 space-y-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">Zortius Studios</p>
+                <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">{studioHero.title || 'Zortius Studios'}</h1>
+                <p className="text-zinc-300 max-w-2xl text-sm sm:text-base">{studioHero.tagline}</p>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {[
+                    { id: 'games', label: 'Games' },
+                    { id: 'upcoming', label: 'Upcoming' },
+                    { id: 'downloads', label: 'Downloads' },
+                    { id: 'trailers', label: 'Trailers' },
+                    { id: 'patches', label: 'Patch notes' },
+                    { id: 'beta', label: 'Beta testing' }
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setStudioTab(t.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                        studioTab === t.id ? 'bg-white text-zinc-950 border-white' : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                {studioHero.trailerUrl && (
+                  <a href={studioHero.trailerUrl} target="_blank" rel="noreferrer" className="inline-flex mt-2 text-xs font-bold text-orange-400 hover:text-orange-300">
+                    Watch featured trailer →
+                  </a>
+                )}
+              </div>
+            </section>
+
+            {(studioTab === 'games' || studioTab === 'upcoming' || studioTab === 'downloads' || studioTab === 'trailers') && (
+              <section className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {studioGames
+                  .filter((g) => {
+                    if (studioTab === 'upcoming') return g.status === 'upcoming';
+                    if (studioTab === 'downloads') return g.status === 'released' && g.downloadUrl;
+                    if (studioTab === 'trailers') return !!g.trailerUrl;
+                    return true;
+                  })
+                  .map((g) => (
+                    <article key={g.id} className="rounded-2xl border border-zinc-800 bg-zinc-900/80 overflow-hidden flex flex-col">
+                      {g.coverUrl ? (
+                        <img src={g.coverUrl} alt={g.title} className="w-full aspect-video object-cover bg-zinc-950" />
+                      ) : (
+                        <div className="w-full aspect-video bg-zinc-950 flex items-center justify-center text-zinc-600 text-xs">No cover</div>
+                      )}
+                      <div className="p-4 space-y-2 flex-1 flex flex-col">
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-base font-bold text-white">{g.title}</h2>
+                          <span className="text-[10px] uppercase font-bold text-zinc-500">{g.status}</span>
+                        </div>
+                        <p className="text-xs text-zinc-400 leading-relaxed flex-1">{g.description || '—'}</p>
+                        {(g.platforms || []).length > 0 && (
+                          <p className="text-[10px] text-zinc-500">{(g.platforms || []).join(' · ')}</p>
+                        )}
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {g.trailerUrl && (
+                            <a href={g.trailerUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-zinc-800 text-[11px] font-bold text-white hover:bg-zinc-700">Trailer</a>
+                          )}
+                          {g.downloadUrl && g.status === 'released' && (
+                            <a href={g.downloadUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950">Download</a>
+                          )}
+                          {g.status === 'upcoming' && (
+                            <span className="px-3 py-1.5 rounded-lg border border-orange-500/40 text-[11px] font-bold text-orange-300">Coming soon</span>
+                          )}
+                          {g.status === 'beta' && (
+                            <button type="button" onClick={() => { setStudioTab('beta'); setBetaGameId(g.id); }} className="px-3 py-1.5 rounded-lg bg-orange-400 text-[11px] font-bold text-zinc-950">Join beta</button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                {studioGames.filter((g) => {
+                  if (studioTab === 'upcoming') return g.status === 'upcoming';
+                  if (studioTab === 'downloads') return g.status === 'released' && g.downloadUrl;
+                  if (studioTab === 'trailers') return !!g.trailerUrl;
+                  return true;
+                }).length === 0 && (
+                  <p className="text-sm text-zinc-500 sm:col-span-2 lg:col-span-3">Nothing here yet — check back soon.</p>
+                )}
+              </section>
+            )}
+
+            {studioTab === 'patches' && (
+              <section className="space-y-4">
+                <h2 className="text-xl font-bold text-white">Patch notes</h2>
+                {studioPatches.length === 0 && <p className="text-sm text-zinc-500">No patch notes published yet.</p>}
+                {studioPatches.map((p) => (
+                  <article key={p.id} className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-5 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-white">{p.title}</h3>
+                      {p.version && <span className="text-[10px] font-mono text-emerald-400">v{p.version}</span>}
+                      {p.gameTitle && <span className="text-[10px] text-zinc-500">{p.gameTitle}</span>}
+                    </div>
+                    <p className="text-xs text-zinc-300 whitespace-pre-wrap leading-relaxed">{p.body}</p>
+                    <p className="text-[10px] text-zinc-600">{p.createdAt ? new Date(p.createdAt).toLocaleString() : ''}</p>
+                  </article>
+                ))}
+              </section>
+            )}
+
+            {studioTab === 'beta' && (
+              <section className="max-w-lg space-y-4">
+                <h2 className="text-xl font-bold text-white">Beta testing</h2>
+                <p className="text-sm text-zinc-400">Sign up to test upcoming Zortius Studios builds. We will email you when a slot opens.</p>
+                <form onSubmit={submitStudioBeta} className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+                  <select value={betaGameId} onChange={(e) => setBetaGameId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white">
+                    <option value="">General beta interest</option>
+                    {studioGames.filter((g) => g.status === 'beta' || g.status === 'upcoming').map((g) => (
+                      <option key={g.id} value={g.id}>{g.title}</option>
+                    ))}
+                  </select>
+                  <input type="email" required value={betaEmail || user?.email || ''} onChange={(e) => setBetaEmail(e.target.value)} placeholder="Email" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  <textarea value={betaNote} onChange={(e) => setBetaNote(e.target.value)} placeholder="Optional note (platform, experience…)" rows={2} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  <button type="submit" className="w-full py-3 rounded-xl bg-orange-400 text-zinc-950 text-sm font-bold">Join beta list</button>
+                </form>
+              </section>
+            )}
+
+            {isStudiosHost && (
+              <p className="text-center text-xs text-zinc-500">
+                Hardware shop: <a className="text-emerald-400 hover:underline" href="https://www.zortius.com">www.zortius.com</a>
+              </p>
+            )}
+          </div>
+        )}
+
+{activeTab === 'notfound' && (
           <div className="max-w-lg mx-auto text-center space-y-6 py-16">
             <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">404</p>
             <h1 className="text-3xl sm:text-4xl font-semibold text-white tracking-tight">This page doesn’t exist.</h1>
