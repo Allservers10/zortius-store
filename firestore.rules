@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email in [
+        'zortiusofficial@gmail.com',
+        'gto.zortius@outlook.com'
+      ];
+    }
+    function onlyLikesOrCommentsChanged() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['likes', 'comments']);
+    }
+    function onlyStockChanged() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['stock', 'soldOut']);
+    }
+
+    match /artifacts/{appId}/products/{id} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      // Admins full update; signed-in may only reduce stock / mark sold out after purchase
+      allow update: if isAdmin() || (
+        signedIn()
+        && onlyStockChanged()
+        && (
+          !('stock' in resource.data)
+          || resource.data.stock == null
+          || (
+            request.resource.data.stock is number
+            && request.resource.data.stock >= 0
+            && request.resource.data.stock < resource.data.stock
+          )
+        )
+      );
+    }
+    match /artifacts/{appId}/jobApplications/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/applicationSections/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/applicationSubmissions/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    match /artifacts/{appId}/public_data/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/discounts/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/newsletter/{id} {
+      allow create: if true;
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.email == request.auth.token.email);
+      allow update: if true;
+    }
+    match /artifacts/{appId}/newsletter_editions/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+      match /comments/{cid} {
+        allow read: if true;
+        allow create: if signedIn();
+        allow delete: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      }
+    }
+    match /artifacts/{appId}/preorders/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    match /artifacts/{appId}/deviceProfiles/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/forumThreads/{id} {
+      allow read: if true;
+      allow create: if signedIn();
+      allow update: if signedIn();
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.authorId == request.auth.uid);
+    }
+    match /artifacts/{appId}/blogPosts/{id} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      // Admins full edit; members may like / comment only
+      allow update: if isAdmin() || (signedIn() && onlyLikesOrCommentsChanged());
+    }
+    match /artifacts/{appId}/supportTickets/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    match /artifacts/{appId}/emailCodes/{id} {
+      allow read, write: if true;
+    }
+    match /artifacts/{appId}/users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if isAdmin();
+    }
+    match /artifacts/{appId}/orders/{id} {
+      allow create: if signedIn();
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid)
+        || (signedIn() && resource.data.customerEmail == request.auth.token.email);
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+    }
+    match /artifacts/{appId}/productReviews/{id} {
+      allow read: if true;
+      allow create: if signedIn();
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /artifacts/{appId}/studioGames/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/studioPatches/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/studioBetas/{id} {
+      allow read: if isAdmin();
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+    match /artifacts/{appId}/public_data/studio {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /artifacts/{appId}/{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

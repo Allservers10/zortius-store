@@ -584,16 +584,30 @@ export default function App() {
   useEffect(() => {
     try {
       const host = (window.location.hostname || '').toLowerCase();
-      const studios = host === 'studios.zortius.com' || host.startsWith('studios.');
+      // Only the studios subdomain is the Studios site (not zortius.com/studios)
+      const studios = host === 'studios.zortius.com' || host === 'studios.localhost';
       setIsStudiosHost(studios);
       if (studios) {
-        const path = window.location.pathname || '/';
-        if (path === '/' || path === '') {
-          setActiveTab('studios');
+        setActiveTab('studios');
+        // Studios site has no /shop, /cart, etc. — always stay on /
+        if (window.location.pathname !== '/' && window.location.pathname !== '') {
+          window.history.replaceState({}, '', '/');
         }
       }
     } catch (_) {}
   }, []);
+
+  // Keep Studios subdomain locked on studios experience (no shop routes)
+  useEffect(() => {
+    if (!isStudiosHost) return;
+    if (activeTab !== 'studios' && activeTab !== 'admin') {
+      setActiveTab('studios');
+    }
+    const path = window.location.pathname || '/';
+    if (path !== '/' && path !== '/admin' && !path.startsWith('/admin')) {
+      window.history.replaceState({}, '', '/');
+    }
+  }, [isStudiosHost, activeTab]);
 
   // -------------------- FIRESTORE SYNC --------------------
   useEffect(() => {
@@ -884,10 +898,18 @@ export default function App() {
 
   // -------------------- ROUTING --------------------
   const routeToTab = (path) => {
+    const host = (typeof window !== 'undefined' ? window.location.hostname : '').toLowerCase();
+    const onStudios = host === 'studios.zortius.com' || host === 'studios.localhost';
     const clean = (path || '/').replace(/\/$/, '') || '/';
+    // studios.zortius.com is ONLY the studios site — never shop/home of main store
+    if (onStudios) {
+      if (clean === '/admin' || clean.startsWith('/admin')) return 'admin';
+      return 'studios';
+    }
     if (clean === '/' || clean === '/home') return 'home';
     if (clean === '/admin') return 'admin';
-    if (clean === '/studios' || clean.startsWith('/studios/')) return 'studios';
+    // Main store: no /studios path — Studios lives on studios.zortius.com
+    if (clean === '/studios' || clean.startsWith('/studios/')) return 'home';
     if (clean === '/shop' || clean.startsWith('/shop/')) return 'shop';
     if (clean === '/cart') return 'cart';
     if (clean === '/account/orders') return 'orders';
@@ -935,12 +957,35 @@ export default function App() {
   };
 
   const navigateTo = (tab, path) => {
+    const host = (window.location.hostname || '').toLowerCase();
+    const onStudios = host === 'studios.zortius.com' || host === 'studios.localhost';
+    if (onStudios && tab !== 'studios' && tab !== 'admin') {
+      // Leave studios site for main store
+      if (tab === 'shop' || path === '/shop') {
+        window.location.href = 'https://www.zortius.com/shop';
+        return;
+      }
+      if (tab === 'home' || path === '/') {
+        window.location.href = 'https://www.zortius.com/';
+        return;
+      }
+      window.location.href = 'https://www.zortius.com' + (path || '/');
+      return;
+    }
     setActiveTab(tab);
     // Only clear product when leaving product detail (not when opening one)
     if (!path || !String(path).startsWith('/shop/')) {
       setSelectedProduct(null);
     }
-    if (path && window.location.pathname !== path) window.history.pushState({}, '', path);
+    if (onStudios) {
+      if (tab === 'admin') {
+        if (window.location.pathname !== '/admin') window.history.pushState({}, '', '/admin');
+      } else if (window.location.pathname !== '/') {
+        window.history.pushState({}, '', '/');
+      }
+    } else if (path && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -4526,7 +4571,7 @@ return (
           {/* 3-column grid keeps logo | nav | actions aligned and centred */}
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-4 h-[4.5rem] sm:h-[5rem]">
             {/* Brand */}
-            <div className="flex items-center cursor-pointer shrink-0" onClick={() => navigateTo('home', '/')}>
+            <div className="flex items-center cursor-pointer shrink-0" onClick={() => navigateTo(isStudiosHost ? 'studios' : 'home', isStudiosHost ? '/' : '/')}>
               <img
                 src="/logo.jpg?v=5"
                 alt="Zortius"
@@ -4537,19 +4582,26 @@ return (
 
             {/* Centre nav */}
             <nav className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 min-w-0">
-              {[
+              {(isStudiosHost
+                ? [
+                    { tab: 'studios', path: '/', label: 'Games' },
+                    { tab: 'home', path: 'https://www.zortius.com/', label: 'Main site', external: true },
+                    { tab: 'shop', path: 'https://www.zortius.com/shop', label: 'Hardware shop', external: true },
+                  ]
+                : [
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
-                { tab: 'studios', path: '/studios', label: 'Studios' },
+                { tab: 'studios', path: 'https://studios.zortius.com', label: 'Studios', external: true },
                 { tab: 'blog', path: '/blog', label: 'Blog' },
                 { tab: 'applications', path: '/careers', label: 'Careers' },
                 { tab: 'forum', path: '/forum', label: 'Forum' },
                 ...(newsletterSubscribed || isAdmin ? [{ tab: 'newsletter', path: '/newsletter', label: 'Updates' }] : []),
-              ].map((item) => (
+              ]
+              ).map((item) => (
                 <button
-                  key={item.tab}
+                  key={item.label || item.tab}
                   type="button"
-                  onClick={() => navigateTo(item.tab, item.path)}
+                  onClick={() => { if (item.external) { window.location.href = item.externalUrl || item.path; return; } navigateTo(item.tab, item.path); }}
                   className={`relative px-2.5 xl:px-3 py-2 text-sm font-semibold tracking-wide transition-colors rounded-lg shrink-0 ${
                     activeTab === item.tab ? 'text-white' : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
@@ -4583,7 +4635,7 @@ return (
                         type="button"
                         onClick={() => {
                           if (item.tab === 'contact') { setContactModalOpen(true); return; }
-                          navigateTo(item.tab, item.path);
+                          (item.external ? (window.location.href = item.path) : navigateTo(item.tab, item.path));
                         }}
                         className="w-full text-left px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white"
                       >
@@ -4675,10 +4727,16 @@ return (
                   className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-zinc-500"
                 />
               </form>
-              {[
+              {(isStudiosHost
+                ? [
+                    { tab: 'studios', path: '/', label: 'Games' },
+                    { tab: 'home', path: 'https://www.zortius.com/', label: 'Main site', external: true },
+                    { tab: 'shop', path: 'https://www.zortius.com/shop', label: 'Hardware shop', external: true },
+                  ]
+                : [
                 { tab: 'home', path: '/', label: 'Home' },
                 { tab: 'shop', path: '/shop', label: 'Shop' },
-                { tab: 'studios', path: '/studios', label: 'Studios' },
+                { tab: 'studios', path: 'https://studios.zortius.com', label: 'Studios', external: true },
                 { tab: 'blog', path: '/blog', label: 'Blog' },
                 { tab: 'socials', path: '/socials', label: 'Socials' },
                 ...(newsletterSubscribed || isAdmin ? [{ tab: 'newsletter', path: '/newsletter', label: 'Updates' }] : []),
@@ -4689,8 +4747,8 @@ return (
                 { tab: 'about', path: '/about', label: 'About' },
                 { tab: 'faq', path: '/faq', label: 'FAQ' },
                 { tab: 'shipping', path: '/shipping', label: 'Shipping & returns' },
-              ].map((item) => (
-                <button key={item.tab} type="button" onClick={() => navigateTo(item.tab, item.path)} className={`text-left px-4 py-3 rounded-xl text-sm font-medium ${activeTab === item.tab ? 'bg-white/5 text-white' : 'text-zinc-300'}`}>{item.label}</button>
+              ]).map((item) => (
+                <button key={item.label || item.tab} type="button" onClick={() => { if (item.external) { window.location.href = item.externalUrl || item.path; return; } navigateTo(item.tab, item.path); }} className={`text-left px-4 py-3 rounded-xl text-sm font-medium ${activeTab === item.tab ? 'bg-white/5 text-white' : 'text-zinc-300'}`}>{item.label}</button>
               ))}
               <button type="button" onClick={() => { setContactModalOpen(true); setMobileMenuOpen(false); }} className="text-left px-4 py-3 rounded-xl text-sm font-medium text-zinc-300">Contact</button>
               {isAdminEffective && (
@@ -4973,7 +5031,7 @@ return (
               <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center space-y-4">
                 <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">404</p>
                 <h2 className="text-xl font-bold text-white">This page doesn&apos;t exist.</h2>
-                <button type="button" onClick={() => navigateTo('home', '/')} className="px-5 py-2.5 rounded-full border border-zinc-700 text-sm text-white">Go home</button>
+                <button type="button" onClick={() => navigateTo(isStudiosHost ? 'studios' : 'home', isStudiosHost ? '/' : '/')} className="px-5 py-2.5 rounded-full border border-zinc-700 text-sm text-white">Go home</button>
               </div>
             )}
             {!authLoading && user && isAdminEffective && otpGateActive && (
@@ -7856,11 +7914,11 @@ return (
               </section>
             )}
 
-            {isStudiosHost && (
-              <p className="text-center text-xs text-zinc-500">
-                Hardware shop: <a className="text-emerald-400 hover:underline" href="https://www.zortius.com">www.zortius.com</a>
-              </p>
-            )}
+            <p className="text-center text-xs text-zinc-500">
+              Hardware &amp; devices: <a className="text-emerald-400 hover:underline" href="https://www.zortius.com">www.zortius.com</a>
+              {' · '}
+              Games: <a className="text-orange-400 hover:underline" href="https://studios.zortius.com">studios.zortius.com</a>
+            </p>
           </div>
         )}
 
@@ -7870,7 +7928,7 @@ return (
             <h1 className="text-3xl sm:text-4xl font-semibold text-white tracking-tight">This page doesn’t exist.</h1>
             <p className="text-sm text-zinc-400">The link may be old, or the product is no longer listed.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button type="button" onClick={() => navigateTo('home', '/')} className="px-6 py-3 rounded-full bg-emerald-400 text-zinc-950 text-sm font-semibold">Home</button>
+              <button type="button" onClick={() => navigateTo(isStudiosHost ? 'studios' : 'home', isStudiosHost ? '/' : '/')} className="px-6 py-3 rounded-full bg-emerald-400 text-zinc-950 text-sm font-semibold">Home</button>
               <button type="button" onClick={() => navigateTo('shop', '/shop')} className="px-6 py-3 rounded-full border border-zinc-700 text-white text-sm font-semibold">Shop</button>
               <button type="button" onClick={() => navigateTo('contact', '/contact')} className="px-6 py-3 rounded-full border border-zinc-700 text-white text-sm font-semibold">Contact</button>
             </div>
@@ -8011,7 +8069,7 @@ return (
             {unsubDone ? (
               <div className="rounded-2xl border border-emerald-500/25 bg-zinc-900/80 p-6 space-y-3">
                 <p className="text-sm text-emerald-300 font-semibold">You are unsubscribed.</p>
-                <button type="button" onClick={() => navigateTo('home', '/')} className="text-xs text-emerald-400">Back to home</button>
+                <button type="button" onClick={() => navigateTo(isStudiosHost ? 'studios' : 'home', isStudiosHost ? '/' : '/')} className="text-xs text-emerald-400">Back to home</button>
               </div>
             ) : (
               <form onSubmit={handleUnsubscribe} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-4">
