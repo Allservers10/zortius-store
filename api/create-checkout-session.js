@@ -12,7 +12,14 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
 const DEFAULT_SHIPPING = Number(process.env.UK_SHIPPING_GBP ?? '5.99');
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', process.env.CHECKOUT_ORIGIN || 'https://www.zortius.com');
+  const origin = req.headers.origin || '';
+  const allowedOrigins = [
+    process.env.CHECKOUT_ORIGIN || 'https://www.zortius.com',
+    'https://www.zortius.com',
+    'https://zortius.com',
+    'https://studios.zortius.com',
+  ];
+  res.setHeader('Access-Control-Allow-Origin', allowedOrigins.includes(origin) ? origin : (process.env.CHECKOUT_ORIGIN || 'https://www.zortius.com'));
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -35,6 +42,8 @@ export default async function handler(req, res) {
     userId,
     shippingGbp,
     skipShipping,
+    modeType,
+    metadata: extraMeta,
   } = req.body || {};
 
   if (!items || !Array.isArray(items) || items.length === 0) {
@@ -103,6 +112,11 @@ export default async function handler(req, res) {
       payment_method_types: ['card'],
       customer_email: customerEmail || undefined,
       line_items,
+      metadata: {
+        modeType: modeType || 'hardware',
+        userId: userId || '',
+        ...(extraMeta && typeof extraMeta === 'object' ? extraMeta : {}),
+      },
       success_url:
         successUrl ||
         `${origin}/account/orders?paid=1&session_id={CHECKOUT_SESSION_ID}`,

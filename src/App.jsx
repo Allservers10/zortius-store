@@ -15,6 +15,7 @@ import {
   sendPasswordResetEmail,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithCustomToken,
   signInWithRedirect,
   getRedirectResult,
   setPersistence,
@@ -22,8 +23,8 @@ import {
   browserSessionPersistence
 } from 'firebase/auth';
 import {
-  getFirestore, doc, setDoc, collection, addDoc, updateDoc, getDoc,
-  deleteDoc, onSnapshot, query, where
+  getFirestore, doc, setDoc, collection, addDoc, updateDoc, getDoc, getDocs,
+  deleteDoc, onSnapshot, query, where, limit
 } from 'firebase/firestore';
 
 class ErrorBoundary extends React.Component {
@@ -258,6 +259,8 @@ export default function App() {
   const [sgDownload, setSgDownload] = useState('');
   const [sgStatus, setSgStatus] = useState('released'); // released | upcoming | beta
   const [sgPlatforms, setSgPlatforms] = useState('Windows, Mac');
+  const [sgPrice, setSgPrice] = useState('0');
+  const [studioPurchases, setStudioPurchases] = useState([]);
   const [sgEditingId, setSgEditingId] = useState(null);
   const [spGameId, setSpGameId] = useState('');
   const [spTitle, setSpTitle] = useState('');
@@ -542,6 +545,61 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Shared login between www.zortius.com and studios.zortius.com
+  useEffect(() => {
+    if (!auth) return;
+    const API = 'https://www.zortius.com';
+    const COOKIE = 'zortius_id_token';
+
+    const setCookie = (name, value, days = 7) => {
+      try {
+        const max = days * 86400;
+        document.cookie = `${name}=${encodeURIComponent(value)}; domain=.zortius.com; path=/; max-age=${max}; secure; samesite=lax`;
+      } catch (_) {}
+    };
+    const getCookie = (name) => {
+      try {
+        const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : '';
+      } catch (_) {
+        return '';
+      }
+    };
+
+    const unsub = onAuthStateChanged(auth, async (u) => {
+      if (u) {
+        try {
+          const t = await u.getIdToken();
+          setCookie(COOKIE, t, 7);
+          setCookie('zortius_uid', u.uid, 7);
+        } catch (_) {}
+      }
+    });
+
+    // If this origin has no user, try cookie → custom token (needs FIREBASE_SERVICE_ACCOUNT_JSON on Vercel)
+    (async () => {
+      try {
+        if (auth.currentUser) return;
+        const idToken = getCookie(COOKIE);
+        if (!idToken || idToken.length < 20) return;
+        const res = await fetch(`${API}/api/create-custom-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.token) {
+          await signInWithCustomToken(auth, data.token);
+        }
+      } catch (_) {}
+    })();
+
+    return () => unsub();
+  }, []);
+
+
+
 
   useEffect(() => {
     if (!db || !userId) return;
@@ -641,6 +699,19 @@ export default function App() {
     });
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    if (!db || !user?.uid) {
+      setStudioPurchases([]);
+      return;
+    }
+    const q = query(collection(db, 'artifacts', appId, 'studioPurchases'), where('userId', '==', user.uid));
+    const unsub = onSnapshot(q, (snap) => {
+      setStudioPurchases(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, () => {});
+    return () => unsub();
+  }, [user?.uid]);
+
 
   useEffect(() => {
     if (!db) return;
@@ -1088,6 +1159,7 @@ export default function App() {
       trailerUrl: sgTrailer.trim(),
       downloadUrl: sgDownload.trim(),
       status: sgStatus || 'released',
+      price: Math.max(0, Number(sgPrice) || 0),
       platforms: (sgPlatforms || '').split(',').map((x) => x.trim()).filter(Boolean),
       updatedAt: new Date().toISOString()
     };
@@ -1106,6 +1178,7 @@ export default function App() {
     setSgDownload('');
     setSgStatus('released');
     setSgPlatforms('Windows, Mac');
+    setSgPrice('0');
   };
 
   const editStudioGame = (g) => {
@@ -1117,6 +1190,7 @@ export default function App() {
     setSgDownload(g.downloadUrl || '');
     setSgStatus(g.status || 'released');
     setSgPlatforms((g.platforms || []).join(', '));
+    setSgPrice(String(g.price != null ? g.price : 0));
   };
 
   const deleteStudioGame = async (id) => {
@@ -1180,8 +1254,66 @@ export default function App() {
     showNotification('Beta signup removed');
   };
 
-const handlePreorder = async (product = null) => {
-    const em = (waitlistEmail || user?.email || '').trim();
+
+  const hasStudioPurchase = (gameId) => {
+    if (!gameId) return false;
+    return studioPurchases.some((p) => p.gameId === gameId && p.status === 'paid');
+  };
+
+  const buyStudioGame = async (game) => {
+    if (!game?.id) return;
+    const price = Number(game.price) || 0;
+    if (price <= 0) {
+      if (game.downloadUrl) window.open(game.downloadUrl, '_blank', 'noopener,noreferrer');
+      else showNotification('No download link yet.', 'error');
+      return;
+    }
+    if (!user) {
+      showNotification('Sign in to buy and unlock the download.', 'error');
+      setProfileModalOpen(true);
+      return;
+    }
+    if (hasStudioPurchase(game.id)) {
+      if (game.downloadUrl) window.open(game.downloadUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    try {
+      const res = await fetch('https://www.zortius.com/api/create-checkout-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modeType: 'studio_download',
+          skipShipping: true,
+          customerEmail: user.email,
+          userId: user.uid,
+          successUrl: 'https://studios.zortius.com/?purchase=success&game=' + encodeURIComponent(game.id),
+          cancelUrl: 'https://studios.zortius.com/?purchase=cancel',
+          metadata: { gameId: game.id, gameTitle: game.title || '' },
+          items: [{ name: game.title || 'Studio download', price, qty: 1, image: game.coverUrl || '' }],
+        }),
+      });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+      else showNotification(data.error || 'Checkout failed', 'error');
+    } catch (e) {
+      console.error(e);
+      showNotification('Checkout failed', 'error');
+    }
+  };
+
+  const downloadStudioGame = (game) => {
+    const price = Number(game.price) || 0;
+    if (price > 0 && !hasStudioPurchase(game.id) && !isAdmin) {
+      buyStudioGame(game);
+      return;
+    }
+    if (game.downloadUrl) window.open(game.downloadUrl, '_blank', 'noopener,noreferrer');
+    else showNotification('No download file URL set yet. Admin: paste a host link (Drive, R2, itch…).', 'error');
+  };
+
+const handlePreorder = async (product = null, opts = {}) => {
+    const source = opts.source || (product?.studioGame ? 'studio' : 'hardware');
+    const em = (waitlistEmail || user?.email || '').trim().toLowerCase();
     if (!em || !em.includes('@')) {
       showNotification('Enter your email to pre-order / join the list.', 'error');
       return;
@@ -1189,6 +1321,37 @@ const handlePreorder = async (product = null) => {
     setWaitlistSubmitting(true);
     try {
       if (db) {
+        const productId = product?.id || opts.gameId || null;
+        const productName = product?.name || product?.title || opts.gameTitle || 'General interest';
+
+        // ONE pre-order per email per item (stops spam clicks)
+        const localKey = 'zortius_preorders_' + em;
+        let localIds = [];
+        try { localIds = JSON.parse(localStorage.getItem(localKey) || '[]'); } catch (_) {}
+        const localId = productId || ('general_' + source);
+        if (localIds.includes(localId)) {
+          showNotification('You already pre-ordered this item with this email.', 'error');
+          setWaitlistSubmitting(false);
+          return;
+        }
+        // Also check Firestore when signed in (admin-visible source of truth)
+        if (user) {
+          try {
+            const q2 = query(collection(db, 'artifacts', appId, 'preorders'), where('email', '==', em), limit(50));
+            const existing = await getDocs(q2);
+            const dup = existing.docs.some((d) => {
+              const data = d.data() || {};
+              if (productId) return data.productId === productId;
+              return !data.productId && (data.source || 'hardware') === source;
+            });
+            if (dup) {
+              showNotification('You already pre-ordered this item with this email.', 'error');
+              setWaitlistSubmitting(false);
+              return;
+            }
+          } catch (_) {}
+        }
+
         const typeMap =
           product && selectedProduct && product.id === selectedProduct.id
             ? { ...selectedTypeMap }
@@ -1202,20 +1365,21 @@ const handlePreorder = async (product = null) => {
         }
         const optionsLabel = formatOptionsLabel(typeMap, selectedColor);
         await addDoc(collection(db, 'artifacts', appId, 'preorders'), {
-          email: em.toLowerCase(),
-          productId: product?.id || null,
-          productName: product?.name || 'General interest',
+          email: em,
+          productId,
+          productName,
           color: colorLabel(selectedColor) || null,
           selectedTypes: typeMap,
           optionsLabel: optionsLabel || null,
+          source, // hardware | studio
           createdAt: new Date().toISOString(),
           userId: user?.uid || null
         });
       }
       try {
-        const key = 'zortius_preorders_' + em.toLowerCase();
+        const key = 'zortius_preorders_' + em;
         const prev = JSON.parse(localStorage.getItem(key) || '[]');
-        const id = product?.id || 'general';
+        const id = product?.id || opts.gameId || ('general_' + source);
         if (!prev.includes(id)) {
           prev.push(id);
           localStorage.setItem(key, JSON.stringify(prev));
@@ -1227,7 +1391,11 @@ const handlePreorder = async (product = null) => {
         em.split('@')[0],
         'PREORDER',
         'REGISTERED',
-        `Hi,\n\nThanks for your interest in ${product?.name || 'Zortius hardware'}. You are on the pre-order list. We will contact you when ordering opens.\n\n— Zortius`
+        `Hi,
+
+Thanks for your interest in ${product?.name || product?.title || opts.gameTitle || 'Zortius'}. You are on the pre-order list. We will contact you when ordering opens.
+
+— Zortius`
       );
       showNotification('You are on the pre-order list. We will email you at launch.');
       if (!user) setWaitlistEmail('');
@@ -1238,6 +1406,8 @@ const handlePreorder = async (product = null) => {
       setWaitlistSubmitting(false);
     }
   };
+
+
 
   const handleJoinWaitlist = async (e) => {
     e.preventDefault();
@@ -2093,12 +2263,13 @@ ${SUPPORT_EMAIL}`;
 
   const exportPreordersCsv = () => {
     const list = getFilteredPreorders();
-    const rows = [['Email', 'Product', 'ProductId', 'Options', 'Date']];
+    const rows = [['Email', 'Product', 'ProductId', 'Source', 'Options', 'Date']];
     list.forEach((r) => {
       rows.push([
         r.email || '',
         r.productName || 'General',
         r.productId || '',
+        r.source || 'hardware',
         r.optionsLabel || formatOptionsLabel(r.selectedTypes, r.color) || r.color || '',
         r.createdAt ? new Date(r.createdAt).toISOString() : ''
       ]);
@@ -6055,7 +6226,7 @@ return (
                         {getFilteredPreorders().map((row) => (
                           <tr key={row.id} className="text-zinc-200">
                             <td className="px-3 py-2.5 break-all">{row.email}</td>
-                            <td className="px-3 py-2.5">{row.productName || 'General'}</td>
+                            <td className="px-3 py-2.5">{row.productName || 'General'}{row.source === 'studio' ? ' · Studio' : ''}</td>
                             <td className="px-3 py-2.5 text-zinc-200">{row.optionsLabel || formatOptionsLabel(row.selectedTypes, row.color) || colorLabel(row.color) || '—'}</td>
                             <td className="px-3 py-2.5 text-zinc-500 whitespace-nowrap">{row.createdAt ? new Date(row.createdAt).toLocaleString('en-GB') : '—'}</td>
                           </tr>
@@ -6146,10 +6317,12 @@ return (
                   <option value="released">Released (download)</option>
                   <option value="upcoming">Upcoming</option>
                   <option value="beta">Beta</option>
+                  <option value="preorder">Pre-order</option>
                 </select>
+                <input type="number" min="0" step="0.01" value={sgPrice} onChange={(e) => setSgPrice(e.target.value)} placeholder="Price GBP (0 = free)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
                 <input value={sgCover} onChange={(e) => setSgCover(e.target.value)} placeholder="Cover image URL" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
                 <input value={sgTrailer} onChange={(e) => setSgTrailer(e.target.value)} placeholder="Trailer URL" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
-                <input value={sgDownload} onChange={(e) => setSgDownload(e.target.value)} placeholder="Download URL" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+                <input value={sgDownload} onChange={(e) => setSgDownload(e.target.value)} placeholder="Download file URL (Drive, R2, Dropbox… up to any size host allows)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
                 <input value={sgPlatforms} onChange={(e) => setSgPlatforms(e.target.value)} placeholder="Platforms (comma)" className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
                 <textarea value={sgDesc} onChange={(e) => setSgDesc(e.target.value)} placeholder="Description" rows={3} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white sm:col-span-2" />
                 <button type="submit" className="py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-bold">{sgEditingId ? 'Update game' : 'Publish game'}</button>
@@ -7854,8 +8027,25 @@ return (
                           {g.trailerUrl && (
                             <a href={g.trailerUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-zinc-800 text-[11px] font-bold text-white hover:bg-zinc-700">Trailer</a>
                           )}
-                          {g.downloadUrl && g.status === 'released' && (
-                            <a href={g.downloadUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950">Download</a>
+                          {(g.status === 'released' || g.downloadUrl) && (
+                            <button
+                              type="button"
+                              onClick={() => downloadStudioGame(g)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950"
+                            >
+                              {Number(g.price) > 0
+                                ? (hasStudioPurchase(g.id) || isAdmin ? 'Download' : `Buy £${Number(g.price).toFixed(2)}`)
+                                : 'Download'}
+                            </button>
+                          )}
+                          {(g.status === 'preorder' || g.status === 'upcoming') && (
+                            <button
+                              type="button"
+                              onClick={() => handlePreorder({ id: g.id, name: g.title, title: g.title, studioGame: true }, { source: 'studio', gameId: g.id, gameTitle: g.title })}
+                              className="px-3 py-1.5 rounded-lg bg-orange-400 text-[11px] font-bold text-zinc-950"
+                            >
+                              Pre-order
+                            </button>
                           )}
                           {g.status === 'upcoming' && (
                             <span className="px-3 py-1.5 rounded-lg border border-orange-500/40 text-[11px] font-bold text-orange-300">Coming soon</span>
