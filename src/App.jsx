@@ -1255,7 +1255,45 @@ export default function App() {
   };
 
 
-  const hasStudioPurchase = (gameId) => {
+  
+  // After Stripe: unlock download (backup if webhook already wrote the same sessionId)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search || '');
+    if (q.get('purchase') !== 'success' || !q.get('game') || !user?.uid || !db) return;
+    const gameId = q.get('game');
+    const sessionId = q.get('session_id') || '';
+    const game = studioGames.find((g) => g.id === gameId);
+    (async () => {
+      try {
+        if (sessionId) {
+          const existing = await getDocs(
+            query(collection(db, 'artifacts', appId, 'studioPurchases'), where('sessionId', '==', sessionId), limit(1))
+          );
+          if (!existing.empty) {
+            showNotification('Purchase unlocked — you can download now.');
+            window.history.replaceState({}, '', '/');
+            return;
+          }
+        }
+        await addDoc(collection(db, 'artifacts', appId, 'studioPurchases'), {
+          userId: user.uid,
+          email: (user.email || '').toLowerCase(),
+          gameId,
+          gameTitle: game?.title || '',
+          sessionId: sessionId || null,
+          status: 'paid',
+          createdAt: new Date().toISOString(),
+          source: 'client_return',
+        });
+        showNotification('Purchase unlocked — you can download now.');
+        window.history.replaceState({}, '', '/');
+      } catch (e) {
+        console.error(e);
+      }
+    })();
+  }, [user?.uid, studioGames]);
+
+const hasStudioPurchase = (gameId) => {
     if (!gameId) return false;
     return studioPurchases.some((p) => p.gameId === gameId && p.status === 'paid');
   };
@@ -1286,7 +1324,7 @@ export default function App() {
           skipShipping: true,
           customerEmail: user.email,
           userId: user.uid,
-          successUrl: 'https://studios.zortius.com/?purchase=success&game=' + encodeURIComponent(game.id),
+          successUrl: 'https://studios.zortius.com/?purchase=success&game=' + encodeURIComponent(game.id) + '&session_id={CHECKOUT_SESSION_ID}',
           cancelUrl: 'https://studios.zortius.com/?purchase=cancel',
           metadata: { gameId: game.id, gameTitle: game.title || '' },
           items: [{ name: game.title || 'Studio download', price, qty: 1, image: game.coverUrl || '' }],

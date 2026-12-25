@@ -2,8 +2,10 @@ import Stripe from 'stripe';
 
 /**
  * POST /api/create-checkout-session
- * Env: STRIPE_SECRET_KEY, CHECKOUT_ORIGIN, UK_SHIPPING_GBP (fallback default)
- * Body may include shippingGbp from the app (max package rate in cart).
+ * Env: STRIPE_SECRET_KEY, CHECKOUT_ORIGIN, UK_SHIPPING_GBP
+ * Body: items[], customerEmail, userId, successUrl, cancelUrl,
+ *       shippingGbp, skipShipping, modeType ('hardware' | 'studio_download'),
+ *       metadata { gameId, gameTitle }
  */
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2024-11-20.acacia',
@@ -12,14 +14,17 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
 const DEFAULT_SHIPPING = Number(process.env.UK_SHIPPING_GBP ?? '5.99');
 
 export default async function handler(req, res) {
-  const origin = req.headers.origin || '';
+  const originHeader = req.headers.origin || '';
   const allowedOrigins = [
     process.env.CHECKOUT_ORIGIN || 'https://www.zortius.com',
     'https://www.zortius.com',
     'https://zortius.com',
     'https://studios.zortius.com',
   ];
-  res.setHeader('Access-Control-Allow-Origin', allowedOrigins.includes(origin) ? origin : (process.env.CHECKOUT_ORIGIN || 'https://www.zortius.com'));
+  res.setHeader(
+    'Access-Control-Allow-Origin',
+    allowedOrigins.includes(originHeader) ? originHeader : 'https://www.zortius.com'
+  );
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -58,11 +63,15 @@ export default async function handler(req, res) {
     }
   }
 
+  const isStudio = modeType === 'studio_download' || skipShipping === true;
+  const siteOrigin = process.env.CHECKOUT_ORIGIN || 'https://www.zortius.com';
+
   try {
     const line_items = items.map((item) => {
       const nameParts = [item.name];
       if (item.selectedColor) nameParts.push(String(item.selectedColor));
       if (item.selectedType?.label) nameParts.push(String(item.selectedType.label));
+      if (item.optionsLabel) nameParts.push(String(item.optionsLabel));
       if (item.typeKey) nameParts.push(String(item.typeKey));
 
       return {
@@ -84,8 +93,7 @@ export default async function handler(req, res) {
     let ship = Number(shippingGbp);
     if (!Number.isFinite(ship) || ship < 0) ship = DEFAULT_SHIPPING;
 
-    // Highest package rate in cart wins (one parcel fee per order)
-    if (!skipShipping && ship > 0) {
+    if (!isStudio && ship > 0) {
       const label =
         items
           .map((i) => i.packageType || i.packageLabel)
@@ -105,44 +113,53 @@ export default async function handler(req, res) {
       });
     }
 
-    const origin = process.env.CHECKOUT_ORIGIN || 'https://www.zortius.com';
+    const meta = {
+      modeType: isStudio ? 'studio_download' : 'hardware',
+      userId: userId || '',
+      shippingAddress: isStudio ? '' : (shippingAddress || '').slice(0, 500),
+      shippingJson: !isStudio && shipping ? JSON.stringify(shipping).slice(0, 500) : '',
+      ukShippingGbp: isStudio ? '0' : String(ship || 0),
+      stockLines: isStudio
+        ? ''
+        : JSON.stringify(
+            items
+              .filter((i) => i && i.id)
+              .map((i) => ({
+                id: String(i.id),
+                qty: Math.min(99, Math.max(1, Number(i.qty) || 1)),
+              }))
+          ).slice(0, 450),
+      gameId: extraMeta?.gameId ? String(extraMeta.gameId).slice(0, 120) : '',
+      gameTitle: extraMeta?.gameTitle ? String(extraMeta.gameTitle).slice(0, 200) : '',
+    };
 
-    const session = await stripe.checkout.sessions.create({
+    const sessionParams = {
       mode: 'payment',
       payment_method_types: ['card'],
       customer_email: customerEmail || undefined,
       line_items,
-      metadata: {
-        modeType: modeType || 'hardware',
-        userId: userId || '',
-        ...(extraMeta && typeof extraMeta === 'object' ? extraMeta : {}),
-      },
+      metadata: meta,
       success_url:
         successUrl ||
-        `${origin}/account/orders?paid=1&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: cancelUrl || `${origin}/cart`,
-      shipping_address_collection: {
-        allowed_countries: ['GB'],
-      },
-      phone_number_collection: { enabled: true },
-      metadata: {
-        userId: userId || '',
-        shippingAddress: (shippingAddress || '').slice(0, 500),
-        shippingJson: shipping ? JSON.stringify(shipping).slice(0, 500) : '',
-        ukShippingGbp: String(ship || 0),
-        stockLines: JSON.stringify(
-          items
-            .filter((i) => i && i.id)
-            .map((i) => ({ id: String(i.id), qty: Math.min(99, Math.max(1, Number(i.qty) || 1)) }))
-        ).slice(0, 450),
-      },
+        (isStudio
+          ? `https://studios.zortius.com/?purchase=success&session_id={CHECKOUT_SESSION_ID}&game=${encodeURIComponent(meta.gameId || '')}`
+          : `${siteOrigin}/account/orders?paid=1&session_id={CHECKOUT_SESSION_ID}`),
+      cancel_url:
+        cancelUrl || (isStudio ? 'https://studios.zortius.com/?purchase=cancel' : `${siteOrigin}/cart`),
       locale: 'en-GB',
-    });
+    };
+
+    if (!isStudio) {
+      sessionParams.shipping_address_collection = { allowed_countries: ['GB'] };
+      sessionParams.phone_number_collection = { enabled: true };
+    }
+
+    const session = await stripe.checkout.sessions.create(sessionParams);
 
     return res.status(200).json({
       url: session.url,
       id: session.id,
-      shippingGbp: ship,
+      shippingGbp: isStudio ? 0 : ship,
     });
   } catch (err) {
     console.error('Stripe checkout error:', err?.message || err);
