@@ -6848,7 +6848,7 @@ return (
 
         {/* SHOP CATALOG */}
         
-        {/* ========== HOME (Apple-style) ========== */}
+        {/* ========== HOME (Apple-styl.e) ========== */}
         {activeTab === 'home' && (
           <div className="space-y-16 sm:space-y-24 -mt-2">
             {storeSettings.hiringOpen && (
