@@ -1316,7 +1316,11 @@ const hasStudioPurchase = (gameId) => {
       return;
     }
     try {
-      const res = await fetch('https://www.zortius.com/api/create-checkout-session', {
+      if (price > 0 && price < 0.3) {
+        showNotification('Paid games need price at least £0.30 (Stripe minimum), or 0 for free.', 'error');
+        return;
+      }
+      const res = await fetch(`${API_BASE}/api/create-checkout-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1327,15 +1331,26 @@ const hasStudioPurchase = (gameId) => {
           successUrl: 'https://studios.zortius.com/?purchase=success&game=' + encodeURIComponent(game.id) + '&session_id={CHECKOUT_SESSION_ID}',
           cancelUrl: 'https://studios.zortius.com/?purchase=cancel',
           metadata: { gameId: game.id, gameTitle: game.title || '' },
-          items: [{ name: game.title || 'Studio download', price, qty: 1, image: game.coverUrl || '' }],
+          items: [{
+            name: (game.title || 'Studio download').slice(0, 100),
+            price: Number(price),
+            qty: 1,
+            image: (game.coverUrl && String(game.coverUrl).startsWith('https://')) ? game.coverUrl : ''
+          }],
         }),
       });
-      const data = await res.json();
-      if (data.url) window.location.href = data.url;
-      else showNotification(data.error || 'Checkout failed', 'error');
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+      if (res.ok && data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      const msg = data.error || data.message || ('Checkout failed (' + res.status + ')');
+      console.error('Checkout error', res.status, data);
+      showNotification(msg, 'error');
     } catch (e) {
       console.error(e);
-      showNotification('Checkout failed', 'error');
+      showNotification(e?.message || 'Checkout failed — network or Stripe key', 'error');
     }
   };
 
