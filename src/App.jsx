@@ -1279,7 +1279,10 @@ export default function App() {
             query(collection(db, 'artifacts', appId, 'studioPurchases'), where('sessionId', '==', sessionId), limit(1))
           );
           if (!existing.empty) {
-            showNotification('Purchase unlocked — you can download now.');
+            showNotification('Purchased — download is ready on this account.');
+            if (game?.downloadUrl) {
+              try { window.open(game.downloadUrl, '_blank', 'noopener,noreferrer'); } catch (_) {}
+            }
             window.history.replaceState({}, '', '/');
             return;
           }
@@ -1294,7 +1297,10 @@ export default function App() {
           createdAt: new Date().toISOString(),
           source: 'client_return',
         });
-        showNotification('Purchase unlocked — you can download now.');
+        showNotification('Purchased — starting download…');
+        if (game?.downloadUrl) {
+          try { window.open(game.downloadUrl, '_blank', 'noopener,noreferrer'); } catch (_) {}
+        }
         window.history.replaceState({}, '', '/');
       } catch (e) {
         console.error(e);
@@ -1304,7 +1310,11 @@ export default function App() {
 
 const hasStudioPurchase = (gameId) => {
     if (!gameId) return false;
-    return studioPurchases.some((p) => p.gameId === gameId && p.status === 'paid');
+    return studioPurchases.some((p) => {
+      if (p.gameId !== gameId) return false;
+      if (p.status && p.status !== 'paid') return false;
+      return true; // list is already filtered to this account via userId query
+    });
   };
 
   const buyStudioGame = async (game) => {
@@ -1386,33 +1396,32 @@ const handlePreorder = async (product = null, opts = {}) => {
         const productId = product?.id || opts.gameId || null;
         const productName = product?.name || product?.title || opts.gameTitle || 'General interest';
 
-        // ONE pre-order per email per item (stops spam clicks)
+        // ONE active pre-order per email per item (Firestore is source of truth).
+        // If admin deletes the row (or it is removed in Firebase), they can pre-order again.
         const localKey = 'zortius_preorders_' + em;
-        let localIds = [];
-        try { localIds = JSON.parse(localStorage.getItem(localKey) || '[]'); } catch (_) {}
         const localId = productId || ('general_' + source);
-        if (localIds.includes(localId)) {
+        let firestoreHasDup = false;
+        try {
+          const q2 = query(collection(db, 'artifacts', appId, 'preorders'), where('email', '==', em), limit(80));
+          const existing = await getDocs(q2);
+          firestoreHasDup = existing.docs.some((d) => {
+            const data = d.data() || {};
+            if (productId) return data.productId === productId;
+            return !data.productId && (data.source || 'hardware') === source;
+          });
+        } catch (_) {}
+        if (firestoreHasDup) {
           showNotification('You already pre-ordered this item with this email.', 'error');
           setWaitlistSubmitting(false);
           return;
         }
-        // Also check Firestore when signed in (admin-visible source of truth)
-        if (user) {
-          try {
-            const q2 = query(collection(db, 'artifacts', appId, 'preorders'), where('email', '==', em), limit(50));
-            const existing = await getDocs(q2);
-            const dup = existing.docs.some((d) => {
-              const data = d.data() || {};
-              if (productId) return data.productId === productId;
-              return !data.productId && (data.source || 'hardware') === source;
-            });
-            if (dup) {
-              showNotification('You already pre-ordered this item with this email.', 'error');
-              setWaitlistSubmitting(false);
-              return;
-            }
-          } catch (_) {}
-        }
+        // Clear stale local flag if Firestore no longer has the entry (e.g. admin deleted)
+        try {
+          const localIds = JSON.parse(localStorage.getItem(localKey) || '[]');
+          if (localIds.includes(localId)) {
+            localStorage.setItem(localKey, JSON.stringify(localIds.filter((x) => x !== localId)));
+          }
+        } catch (_) {}
 
         const typeMap =
           product && selectedProduct && product.id === selectedProduct.id
@@ -6282,6 +6291,7 @@ return (
                           <th className="px-3 py-2 font-semibold">Product</th>
                           <th className="px-3 py-2 font-semibold">Options</th>
                           <th className="px-3 py-2 font-semibold">Date</th>
+                          <th className="px-3 py-2 font-semibold">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800">
@@ -6291,6 +6301,32 @@ return (
                             <td className="px-3 py-2.5">{row.productName || 'General'}{row.source === 'studio' ? ' · Studio' : ''}</td>
                             <td className="px-3 py-2.5 text-zinc-200">{row.optionsLabel || formatOptionsLabel(row.selectedTypes, row.color) || colorLabel(row.color) || '—'}</td>
                             <td className="px-3 py-2.5 text-zinc-500 whitespace-nowrap">{row.createdAt ? new Date(row.createdAt).toLocaleString('en-GB') : '—'}</td>
+                            <td className="px-3 py-2.5">
+                              <button
+                                type="button"
+                                className="text-[11px] font-bold text-red-400 hover:text-red-300"
+                                onClick={async () => {
+                                  if (!db || !row.id) return;
+                                  if (!window.confirm('Delete this pre-order? They can sign up again with the same email.')) return;
+                                  try {
+                                    await deleteDoc(doc(db, 'artifacts', appId, 'preorders', row.id));
+                                    try {
+                                      const em2 = (row.email || '').toLowerCase();
+                                      const key = 'zortius_preorders_' + em2;
+                                      const prev = JSON.parse(localStorage.getItem(key) || '[]');
+                                      const id2 = row.productId || ('general_' + (row.source || 'hardware'));
+                                      localStorage.setItem(key, JSON.stringify(prev.filter((x) => x !== id2)));
+                                    } catch (_) {}
+                                    showNotification('Pre-order deleted — they can pre-order again.');
+                                  } catch (e) {
+                                    console.error(e);
+                                    showNotification('Could not delete pre-order.', 'error');
+                                  }
+                                }}
+                              >
+                                Delete
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -8090,15 +8126,22 @@ return (
                             <a href={g.trailerUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-zinc-800 text-[11px] font-bold text-white hover:bg-zinc-700">Trailer</a>
                           )}
                           {(g.status === 'released' || g.downloadUrl) && (
-                            <button
-                              type="button"
-                              onClick={() => downloadStudioGame(g)}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950"
-                            >
-                              {Number(g.price) > 0
-                                ? (hasStudioPurchase(g.id) || isAdmin ? 'Download' : `Buy £${Number(g.price).toFixed(2)}`)
-                                : 'Download'}
-                            </button>
+                            <>
+                              {Number(g.price) > 0 && (hasStudioPurchase(g.id) || isAdmin) && (
+                                <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-400">
+                                  Purchased
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => downloadStudioGame(g)}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950"
+                              >
+                                {Number(g.price) > 0
+                                  ? (hasStudioPurchase(g.id) || isAdmin ? 'Download' : `Buy £${Number(g.price).toFixed(2)}`)
+                                  : 'Download'}
+                              </button>
+                            </>
                           )}
                           {(g.status === 'preorder' || g.status === 'upcoming') && (
                             <button
