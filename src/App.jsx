@@ -1274,47 +1274,62 @@ export default function App() {
     const game = studioGames.find((g) => g.id === gameId);
     (async () => {
       try {
-        if (sessionId) {
+        // Only query by userId (allowed by rules). sessionId-only queries are blocked by security rules.
+        let already = false;
+        try {
           const existing = await getDocs(
-            query(collection(db, 'artifacts', appId, 'studioPurchases'), where('sessionId', '==', sessionId), limit(1))
+            query(
+              collection(db, 'artifacts', appId, 'studioPurchases'),
+              where('userId', '==', user.uid),
+              limit(50)
+            )
           );
-          if (!existing.empty) {
-            showNotification('Purchased — download is ready on this account.');
-            if (game?.downloadUrl) {
-              try { window.open(game.downloadUrl, '_blank', 'noopener,noreferrer'); } catch (_) {}
-            }
-            window.history.replaceState({}, '', '/');
-            return;
-          }
+          already = existing.docs.some((d) => {
+            const data = d.data() || {};
+            return data.gameId === gameId && (data.status === 'paid' || !data.status);
+          });
+        } catch (e) {
+          console.warn('purchase check', e);
         }
-        await addDoc(collection(db, 'artifacts', appId, 'studioPurchases'), {
-          userId: user.uid,
-          email: (user.email || '').toLowerCase(),
-          gameId,
-          gameTitle: game?.title || '',
-          sessionId: sessionId || null,
-          status: 'paid',
-          createdAt: new Date().toISOString(),
-          source: 'client_return',
-        });
-        showNotification('Purchased — starting download…');
+
+        if (!already) {
+          const payload = {
+            userId: user.uid,
+            email: (user.email || '').toLowerCase(),
+            gameId,
+            gameTitle: game?.title || '',
+            sessionId: sessionId || null,
+            status: 'paid',
+            createdAt: new Date().toISOString(),
+            source: 'client_return',
+          };
+          const ref = await addDoc(collection(db, 'artifacts', appId, 'studioPurchases'), payload);
+          // Optimistic UI so button flips immediately
+          setStudioPurchases((prev) => {
+            if (prev.some((p) => p.gameId === gameId)) return prev;
+            return [...prev, { id: ref.id, ...payload }];
+          });
+        }
+
+        showNotification(
+          game?.downloadUrl
+            ? 'Purchased! Opening download…'
+            : 'Purchased! Admin still needs to set a download URL.'
+        );
         if (game?.downloadUrl) {
           try { window.open(game.downloadUrl, '_blank', 'noopener,noreferrer'); } catch (_) {}
         }
         window.history.replaceState({}, '', '/');
       } catch (e) {
         console.error(e);
+        showNotification('Payment received but unlock failed — contact help@zortius.com', 'error');
       }
     })();
   }, [user?.uid, studioGames]);
 
 const hasStudioPurchase = (gameId) => {
     if (!gameId) return false;
-    return studioPurchases.some((p) => {
-      if (p.gameId !== gameId) return false;
-      if (p.status && p.status !== 'paid') return false;
-      return true; // list is already filtered to this account via userId query
-    });
+    return studioPurchases.some((p) => String(p.gameId) === String(gameId) && (p.status === 'paid' || !p.status));
   };
 
   const buyStudioGame = async (game) => {
@@ -1375,12 +1390,17 @@ const hasStudioPurchase = (gameId) => {
 
   const downloadStudioGame = (game) => {
     const price = Number(game.price) || 0;
-    if (price > 0 && !hasStudioPurchase(game.id) && !isAdmin) {
+    const owned = hasStudioPurchase(game.id) || isAdmin;
+    if (price > 0 && !owned) {
       buyStudioGame(game);
       return;
     }
-    if (game.downloadUrl) window.open(game.downloadUrl, '_blank', 'noopener,noreferrer');
-    else showNotification('No download file URL set yet. Admin: paste a host link (Drive, R2, itch…).', 'error');
+    if (game.downloadUrl) {
+      window.open(game.downloadUrl, '_blank', 'noopener,noreferrer');
+      showNotification('Download started — check your browser downloads / new tab.');
+      return;
+    }
+    showNotification('Purchased, but no download link is set yet. Contact help@zortius.com', 'error');
   };
 
 const handlePreorder = async (product = null, opts = {}) => {
@@ -8125,22 +8145,38 @@ return (
                           {g.trailerUrl && (
                             <a href={g.trailerUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-zinc-800 text-[11px] font-bold text-white hover:bg-zinc-700">Trailer</a>
                           )}
-                          {(g.status === 'released' || g.downloadUrl) && (
+                          {(g.status === 'released' || g.downloadUrl || Number(g.price) > 0) && (
                             <>
-                              {Number(g.price) > 0 && (hasStudioPurchase(g.id) || isAdmin) && (
-                                <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-400">
-                                  Purchased
-                                </span>
+                              {Number(g.price) > 0 && (hasStudioPurchase(g.id) || isAdmin) ? (
+                                <>
+                                  <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-400">
+                                    Purchased
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadStudioGame(g)}
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950"
+                                  >
+                                    Download
+                                  </button>
+                                </>
+                              ) : Number(g.price) > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => buyStudioGame(g)}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950"
+                                >
+                                  {`Buy £${Number(g.price).toFixed(2)}`}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => downloadStudioGame(g)}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950"
+                                >
+                                  Download
+                                </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => downloadStudioGame(g)}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-500 text-[11px] font-bold text-zinc-950"
-                              >
-                                {Number(g.price) > 0
-                                  ? (hasStudioPurchase(g.id) || isAdmin ? 'Download' : `Buy £${Number(g.price).toFixed(2)}`)
-                                  : 'Download'}
-                              </button>
                             </>
                           )}
                           {(g.status === 'preorder' || g.status === 'upcoming') && (
