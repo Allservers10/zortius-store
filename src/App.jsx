@@ -74,7 +74,16 @@ const isAdminEmail = (email) => {
 const SUPPORT_EMAIL = 'help@zortius.com';
 const ADMISSIONS_EMAIL = 'admissions@zortius.com';
 const HELLO_EMAIL = 'hello@zortius.com';
-const API_BASE = 'https://www.zortius.com'; // apex redirects drop POSTs — always use www for APIs
+// Same-origin on www + studios (avoids CSP/CORS Failed to fetch). Never use bare zortius.com (308 drops POST body).
+const getApiBase = () => {
+  try {
+    const h = window.location.hostname || '';
+    if (h === 'studios.zortius.com') return 'https://studios.zortius.com';
+    if (h === 'www.zortius.com' || h === 'localhost' || h === '127.0.0.1') return window.location.origin;
+  } catch (_) {}
+  return 'https://www.zortius.com';
+};
+const API_BASE = typeof window !== 'undefined' ? getApiBase() : 'https://www.zortius.com';
 
 // Shown in cart/checkout — keep in sync with Vercel UK_SHIPPING_GBP (default 5.99)
 const UK_SHIPPING_DISPLAY = 5.99; // fallback if product has no package
@@ -1320,7 +1329,7 @@ const hasStudioPurchase = (gameId) => {
         showNotification('Paid games need price at least £0.30 (Stripe minimum), or 0 for free.', 'error');
         return;
       }
-      const res = await fetch(`${API_BASE}/api/create-checkout-session`, {
+      const res = await fetch(`${getApiBase()}/api/create-checkout-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2981,7 +2990,7 @@ ${SUPPORT_EMAIL}`;
 
     try {
       // Try real Stripe Checkout first
-      const response = await fetch(`${API_BASE}/api/create-checkout-session`, {
+      const response = await fetch(`${getApiBase()}/api/create-checkout-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -6848,7 +6857,7 @@ return (
 
         {/* SHOP CATALOG */}
         
-        {/* ========== HOME (Apple-styl.e) ========== */}
+        {/* ========== HOME (Apple-style) ========== */}
         {activeTab === 'home' && (
           <div className="space-y-16 sm:space-y-24 -mt-2">
             {storeSettings.hiringOpen && (
