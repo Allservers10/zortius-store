@@ -6916,6 +6916,98 @@ return (
         {/* ========== HOME (Apple-style) ========== */}
         {activeTab === 'home' && (
           <div className="space-y-16 sm:space-y-24 -mt-2">
+            {/* —— 2027 New Year —— */}
+            <section className="relative overflow-hidden rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950 px-4 py-14 sm:py-20 text-center">
+              <style>{`
+                @keyframes zny-burst {
+                  0% { transform: translate(0,0) scale(0.3); opacity: 1; }
+                  70% { opacity: 1; }
+                  100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0; }
+                }
+                @keyframes zny-glow {
+                  0%, 100% { opacity: 0.45; }
+                  50% { opacity: 1; }
+                }
+                @keyframes zny-rise {
+                  0% { transform: translateY(20px); opacity: 0; }
+                  100% { transform: translateY(0); opacity: 1; }
+                }
+                .zny-spark {
+                  position: absolute;
+                  width: 6px; height: 6px;
+                  border-radius: 9999px;
+                  animation: zny-burst 1.8s ease-out infinite;
+                  box-shadow: 0 0 8px currentColor;
+                }
+              `}</style>
+              <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                {[
+                  { l: '12%', t: '18%', c: '#34d399', tx: '-40px', ty: '-70px', d: '0s' },
+                  { l: '22%', t: '30%', c: '#fb923c', tx: '50px', ty: '-60px', d: '0.3s' },
+                  { l: '78%', t: '20%', c: '#34d399', tx: '55px', ty: '-80px', d: '0.15s' },
+                  { l: '85%', t: '35%', c: '#fbbf24', tx: '-45px', ty: '-55px', d: '0.5s' },
+                  { l: '50%', t: '12%', c: '#fb923c', tx: '30px', ty: '-90px', d: '0.25s' },
+                  { l: '40%', t: '28%', c: '#a7f3d0', tx: '-60px', ty: '-50px', d: '0.6s' },
+                  { l: '65%', t: '25%', c: '#f97316', tx: '40px', ty: '-65px', d: '0.4s' },
+                  { l: '8%', t: '45%', c: '#fbbf24', tx: '35px', ty: '-40px', d: '0.7s' },
+                  { l: '92%', t: '48%', c: '#34d399', tx: '-35px', ty: '-45px', d: '0.2s' },
+                  { l: '30%', t: '15%', c: '#fb923c', tx: '-20px', ty: '-75px', d: '0.55s' },
+                  { l: '70%', t: '40%', c: '#34d399', tx: '25px', ty: '-35px', d: '0.35s' },
+                  { l: '55%', t: '42%', c: '#fde68a', tx: '-50px', ty: '-70px', d: '0.45s' },
+                ].map((s, i) => (
+                  <span
+                    key={i}
+                    className="zny-spark"
+                    style={{
+                      left: s.l,
+                      top: s.t,
+                      color: s.c,
+                      background: s.c,
+                      ['--tx']: s.tx,
+                      ['--ty']: s.ty,
+                      animationDelay: s.d,
+                    }}
+                  />
+                ))}
+                <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-emerald-500/10 to-transparent" style={{ animation: 'zny-glow 3s ease-in-out infinite' }} />
+              </div>
+              <div className="relative z-10 space-y-4" style={{ animation: 'zny-rise 0.8s ease-out' }}>
+                <p className="text-[11px] sm:text-xs font-bold tracking-[0.25em] uppercase text-orange-400">
+                  Happy New Year
+                </p>
+                <h1 className="text-6xl sm:text-8xl md:text-9xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white via-emerald-100 to-emerald-400 drop-shadow-[0_0_40px_rgba(52,211,153,0.35)]">
+                  2027
+                </h1>
+                <p className="text-sm sm:text-base text-zinc-300 max-w-lg mx-auto leading-relaxed">
+                  New year. New builds. Quiet performance for the year ahead — with a limited New Year offer on the shop.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-orange-400/40 bg-orange-400/10 px-4 py-1.5 text-xs font-bold text-orange-300">
+                    New Year sale · limited time
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('shop', '/shop')}
+                    className="px-6 py-3 rounded-xl bg-emerald-500 text-zinc-950 text-sm font-black hover:bg-emerald-400 transition shadow-[0_0_24px_rgba(52,211,153,0.35)]"
+                  >
+                    Shop New Year deals
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('careers', '/careers')}
+                    className="px-6 py-3 rounded-xl border border-zinc-600 text-zinc-200 text-sm font-bold hover:border-zinc-400 transition"
+                  >
+                    Join the team
+                  </button>
+                </div>
+                <p className="text-[10px] text-zinc-500 pt-2">
+                  UK store · See shop for live stock and prices
+                </p>
+              </div>
+            </section>
+
             {storeSettings.hiringOpen && (
               <div className="rounded-2xl border border-emerald-500/25 bg-zinc-900/80 px-4 py-3 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
