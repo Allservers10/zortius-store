@@ -6917,47 +6917,128 @@ return (
         {activeTab === 'home' && (
           <div className="space-y-16 sm:space-y-24 -mt-2">
             {/* —— 2027 New Year —— */}
-            <section className="relative overflow-hidden rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950 px-4 py-14 sm:py-20 text-center">
+            <section className="relative overflow-hidden rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950 px-4 py-16 sm:py-24 text-center min-h-[420px] sm:min-h-[480px]">
               <style>{`
                 @keyframes zny-burst {
-                  0% { transform: translate(0,0) scale(0.3); opacity: 1; }
+                  0% { transform: translate(0, 0) scale(0.2); opacity: 1; }
+                  40% { opacity: 1; }
+                  100% { transform: translate(var(--tx), var(--ty)) scale(1.1); opacity: 0; }
+                }
+                @keyframes zny-burst2 {
+                  0% { transform: translate(0, 0) scale(0.15); opacity: 1; }
+                  50% { opacity: 0.9; }
+                  100% { transform: translate(var(--tx), var(--ty)) scale(1.3); opacity: 0; }
+                }
+                @keyframes zny-rocket {
+                  0% { transform: translateY(80px); opacity: 0; }
+                  15% { opacity: 1; }
                   70% { opacity: 1; }
-                  100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0; }
+                  100% { transform: translateY(-120px); opacity: 0; }
                 }
                 @keyframes zny-glow {
-                  0%, 100% { opacity: 0.45; }
+                  0%, 100% { opacity: 0.35; }
                   50% { opacity: 1; }
                 }
                 @keyframes zny-rise {
-                  0% { transform: translateY(20px); opacity: 0; }
+                  0% { transform: translateY(24px); opacity: 0; }
                   100% { transform: translateY(0); opacity: 1; }
+                }
+                @keyframes zny-twinkle {
+                  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+                  50% { opacity: 1; transform: scale(1.2); }
                 }
                 .zny-spark {
                   position: absolute;
-                  width: 6px; height: 6px;
+                  width: 5px; height: 5px;
                   border-radius: 9999px;
-                  animation: zny-burst 1.8s ease-out infinite;
-                  box-shadow: 0 0 8px currentColor;
+                  animation: zny-burst 2s ease-out infinite;
+                  box-shadow: 0 0 10px 2px currentColor;
+                }
+                .zny-spark-lg {
+                  position: absolute;
+                  width: 8px; height: 8px;
+                  border-radius: 9999px;
+                  animation: zny-burst2 2.4s ease-out infinite;
+                  box-shadow: 0 0 16px 4px currentColor;
+                }
+                .zny-rocket {
+                  position: absolute;
+                  width: 3px; height: 14px;
+                  border-radius: 2px;
+                  animation: zny-rocket 2.2s ease-in infinite;
+                  box-shadow: 0 0 12px 2px currentColor;
+                }
+                .zny-star {
+                  position: absolute;
+                  width: 3px; height: 3px;
+                  border-radius: 9999px;
+                  background: #fff;
+                  animation: zny-twinkle 1.6s ease-in-out infinite;
                 }
               `}</style>
               <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                {/* Background stars */}
                 {[
-                  { l: '12%', t: '18%', c: '#34d399', tx: '-40px', ty: '-70px', d: '0s' },
-                  { l: '22%', t: '30%', c: '#fb923c', tx: '50px', ty: '-60px', d: '0.3s' },
-                  { l: '78%', t: '20%', c: '#34d399', tx: '55px', ty: '-80px', d: '0.15s' },
-                  { l: '85%', t: '35%', c: '#fbbf24', tx: '-45px', ty: '-55px', d: '0.5s' },
-                  { l: '50%', t: '12%', c: '#fb923c', tx: '30px', ty: '-90px', d: '0.25s' },
-                  { l: '40%', t: '28%', c: '#a7f3d0', tx: '-60px', ty: '-50px', d: '0.6s' },
-                  { l: '65%', t: '25%', c: '#f97316', tx: '40px', ty: '-65px', d: '0.4s' },
-                  { l: '8%', t: '45%', c: '#fbbf24', tx: '35px', ty: '-40px', d: '0.7s' },
-                  { l: '92%', t: '48%', c: '#34d399', tx: '-35px', ty: '-45px', d: '0.2s' },
-                  { l: '30%', t: '15%', c: '#fb923c', tx: '-20px', ty: '-75px', d: '0.55s' },
-                  { l: '70%', t: '40%', c: '#34d399', tx: '25px', ty: '-35px', d: '0.35s' },
-                  { l: '55%', t: '42%', c: '#fde68a', tx: '-50px', ty: '-70px', d: '0.45s' },
+                  ['8%', '12%', '0s'], ['15%', '55%', '0.4s'], ['25%', '8%', '0.8s'],
+                  ['35%', '70%', '0.2s'], ['48%', '18%', '1s'], ['58%', '62%', '0.6s'],
+                  ['68%', '10%', '0.3s'], ['75%', '50%', '0.9s'], ['88%', '22%', '0.1s'],
+                  ['92%', '68%', '0.7s'], ['5%', '40%', '1.1s'], ['42%', '45%', '0.5s'],
+                ].map((s, i) => (
+                  <span key={'st'+i} className="zny-star" style={{ left: s[0], top: s[1], animationDelay: s[2] }} />
+                ))}
+                {/* Rockets going up */}
+                {[
+                  { l: '18%', c: '#34d399', d: '0s' },
+                  { l: '35%', c: '#fb923c', d: '0.7s' },
+                  { l: '52%', c: '#fbbf24', d: '0.3s' },
+                  { l: '68%', c: '#34d399', d: '1.1s' },
+                  { l: '82%', c: '#f97316', d: '0.5s' },
+                ].map((r, i) => (
+                  <span
+                    key={'rk'+i}
+                    className="zny-rocket"
+                    style={{ left: r.l, bottom: '8%', background: r.c, color: r.c, animationDelay: r.d }}
+                  />
+                ))}
+                {/* Firework bursts */}
+                {[
+                  { l: '10%', t: '16%', c: '#34d399', tx: '-55px', ty: '-75px', d: '0s', cls: 'zny-spark' },
+                  { l: '10%', t: '16%', c: '#6ee7b7', tx: '45px', ty: '-70px', d: '0.05s', cls: 'zny-spark' },
+                  { l: '10%', t: '16%', c: '#a7f3d0', tx: '-30px', ty: '-95px', d: '0.1s', cls: 'zny-spark' },
+                  { l: '10%', t: '16%', c: '#34d399', tx: '60px', ty: '-40px', d: '0.15s', cls: 'zny-spark' },
+                  { l: '10%', t: '16%', c: '#059669', tx: '0px', ty: '-110px', d: '0s', cls: 'zny-spark-lg' },
+                  { l: '28%', t: '22%', c: '#fb923c', tx: '-50px', ty: '-80px', d: '0.4s', cls: 'zny-spark' },
+                  { l: '28%', t: '22%', c: '#fdba74', tx: '55px', ty: '-75px', d: '0.45s', cls: 'zny-spark' },
+                  { l: '28%', t: '22%', c: '#f97316', tx: '-20px', ty: '-100px', d: '0.5s', cls: 'zny-spark' },
+                  { l: '28%', t: '22%', c: '#ea580c', tx: '40px', ty: '-50px', d: '0.35s', cls: 'zny-spark-lg' },
+                  { l: '50%', t: '12%', c: '#fbbf24', tx: '-60px', ty: '-70px', d: '0.2s', cls: 'zny-spark' },
+                  { l: '50%', t: '12%', c: '#fde68a', tx: '50px', ty: '-85px', d: '0.25s', cls: 'zny-spark' },
+                  { l: '50%', t: '12%', c: '#f59e0b', tx: '0px', ty: '-105px', d: '0.3s', cls: 'zny-spark-lg' },
+                  { l: '50%', t: '12%', c: '#fbbf24', tx: '70px', ty: '-40px', d: '0.22s', cls: 'zny-spark' },
+                  { l: '50%', t: '12%', c: '#fef3c7', tx: '-45px', ty: '-55px', d: '0.28s', cls: 'zny-spark' },
+                  { l: '72%', t: '18%', c: '#34d399', tx: '-55px', ty: '-80px', d: '0.55s', cls: 'zny-spark' },
+                  { l: '72%', t: '18%', c: '#6ee7b7', tx: '50px', ty: '-70px', d: '0.6s', cls: 'zny-spark' },
+                  { l: '72%', t: '18%', c: '#fb923c', tx: '20px', ty: '-100px', d: '0.65s', cls: 'zny-spark' },
+                  { l: '72%', t: '18%', c: '#34d399', tx: '-40px', ty: '-45px', d: '0.5s', cls: 'zny-spark-lg' },
+                  { l: '88%', t: '28%', c: '#f97316', tx: '-50px', ty: '-75px', d: '0.8s', cls: 'zny-spark' },
+                  { l: '88%', t: '28%', c: '#fb923c', tx: '35px', ty: '-90px', d: '0.85s', cls: 'zny-spark' },
+                  { l: '88%', t: '28%', c: '#fbbf24', tx: '0px', ty: '-110px', d: '0.9s', cls: 'zny-spark-lg' },
+                  { l: '18%', t: '38%', c: '#a7f3d0', tx: '-40px', ty: '-60px', d: '1s', cls: 'zny-spark' },
+                  { l: '18%', t: '38%', c: '#34d399', tx: '45px', ty: '-55px', d: '1.05s', cls: 'zny-spark' },
+                  { l: '40%', t: '32%', c: '#fb923c', tx: '-35px', ty: '-70px', d: '1.2s', cls: 'zny-spark' },
+                  { l: '40%', t: '32%', c: '#fbbf24', tx: '50px', ty: '-65px', d: '1.25s', cls: 'zny-spark' },
+                  { l: '60%', t: '35%', c: '#34d399', tx: '-55px', ty: '-50px', d: '0.15s', cls: 'zny-spark' },
+                  { l: '60%', t: '35%', c: '#6ee7b7', tx: '40px', ty: '-85px', d: '0.2s', cls: 'zny-spark-lg' },
+                  { l: '80%', t: '42%', c: '#fde68a', tx: '-40px', ty: '-60px', d: '0.7s', cls: 'zny-spark' },
+                  { l: '80%', t: '42%', c: '#fb923c', tx: '30px', ty: '-75px', d: '0.75s', cls: 'zny-spark' },
+                  { l: '35%', t: '48%', c: '#34d399', tx: '25px', ty: '-50px', d: '1.4s', cls: 'zny-spark' },
+                  { l: '55%', t: '50%', c: '#fb923c', tx: '-30px', ty: '-55px', d: '1.5s', cls: 'zny-spark' },
+                  { l: '45%', t: '20%', c: '#ffffff', tx: '15px', ty: '-90px', d: '0.9s', cls: 'zny-spark' },
+                  { l: '65%', t: '24%', c: '#ffffff', tx: '-25px', ty: '-80px', d: '1.1s', cls: 'zny-spark' },
                 ].map((s, i) => (
                   <span
-                    key={i}
-                    className="zny-spark"
+                    key={'fw'+i}
+                    className={s.cls}
                     style={{
                       left: s.l,
                       top: s.t,
@@ -6969,7 +7050,8 @@ return (
                     }}
                   />
                 ))}
-                <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-emerald-500/10 to-transparent" style={{ animation: 'zny-glow 3s ease-in-out infinite' }} />
+                <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-emerald-500/15 via-orange-400/5 to-transparent" style={{ animation: 'zny-glow 2.5s ease-in-out infinite' }} />
+                <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-zinc-950 to-transparent" />
               </div>
               <div className="relative z-10 space-y-4" style={{ animation: 'zny-rise 0.8s ease-out' }}>
                 <p className="text-[11px] sm:text-xs font-bold tracking-[0.25em] uppercase text-orange-400">
