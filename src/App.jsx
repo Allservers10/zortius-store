@@ -431,7 +431,10 @@ export default function App() {
     commentsOpen: true,
     likesOpen: true,
     announcement: 'Welcome to Zortius.',
-    statusLabel: 'Shop live'
+    statusLabel: 'Shop live',
+    globalSaleEnabled: false,
+    globalSalePercent: 0,
+    globalSaleLabel: 'New Year sale'
   });
   const [announcementDraft, setAnnouncementDraft] = useState('');
   const [ticketReply, setTicketReply] = useState({});
@@ -860,7 +863,10 @@ export default function App() {
           commentsOpen: d.commentsOpen !== false,
           likesOpen: d.likesOpen !== false,
           announcement: d.announcement || 'Welcome to Zortius.',
-          statusLabel: d.statusLabel || (d.takingOrders === false ? 'Browse only' : 'Shop live')
+          statusLabel: d.statusLabel || (d.takingOrders === false ? 'Browse only' : 'Shop live'),
+          globalSaleEnabled: !!d.globalSaleEnabled,
+          globalSalePercent: Number.isFinite(Number(d.globalSalePercent)) ? Number(d.globalSalePercent) : 0,
+          globalSaleLabel: d.globalSaleLabel || 'Sale'
         });
         if (Array.isArray(d.productCategories) && d.productCategories.length) {
           setProductCategories(d.productCategories.filter(Boolean));
@@ -4384,9 +4390,18 @@ Zortius Team`;
 
   const effectiveProductPrice = (p) => {
     const base = Number(p?.price) || 0;
+    // Per-product sale price wins if set lower than base
     const sale = p?.salePrice != null && p.salePrice !== '' ? Number(p.salePrice) : null;
-    if (sale != null && Number.isFinite(sale) && sale > 0 && sale < base) return sale;
-    return base;
+    let price = base;
+    if (sale != null && Number.isFinite(sale) && sale > 0 && sale < base) price = sale;
+    // Then global % sale (applies to current price, including product sale)
+    if (storeSettings?.globalSaleEnabled) {
+      const pct = Math.min(90, Math.max(0, Number(storeSettings.globalSalePercent) || 0));
+      if (pct > 0) {
+        price = Math.round(price * (1 - pct / 100) * 100) / 100;
+      }
+    }
+    return price;
   };
 
   const missingRequiredOptions = (product, typeMap) => {
@@ -5102,7 +5117,9 @@ return (
       {!isStudiosHost && (
         <div className="ny-top-banner relative overflow-hidden border-b border-emerald-500/20 bg-gradient-to-r from-emerald-950/80 via-zinc-950 to-orange-950/50 text-center py-2 px-3">
           <span className="text-[11px] sm:text-xs font-bold text-emerald-300 tracking-wide">
-            2027 New Year · fireworks on the home page · limited sale prices in the shop
+            {storeSettings.globalSaleEnabled && Number(storeSettings.globalSalePercent) > 0
+              ? `2027 · ${storeSettings.globalSaleLabel || 'Sale'} · ${storeSettings.globalSalePercent}% off site-wide`
+              : '2027 New Year · fireworks on the home page · limited sale prices in the shop'}
           </span>
           <button type="button" onClick={() => navigateTo('shop', '/shop')} className="ml-3 text-[11px] font-black text-orange-300 underline underline-offset-2">
             Shop deals
@@ -6123,6 +6140,63 @@ return (
                 >
                   {storeSettings.hiringOpen ? 'Hiring OPEN — click to close careers' : 'Hiring CLOSED — click to show we are hiring'}
                 </button>
+                <div className="sm:col-span-2 md:col-span-3 rounded-2xl border border-orange-500/25 bg-orange-500/5 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-orange-300">Global sale (all products)</p>
+                    <button
+                      type="button"
+                      onClick={() => saveStoreSettings({ globalSaleEnabled: !storeSettings.globalSaleEnabled })}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-black border ${storeSettings.globalSaleEnabled ? 'bg-orange-400 text-zinc-950 border-orange-300' : 'bg-zinc-900 text-zinc-300 border-zinc-700'}`}
+                    >
+                      {storeSettings.globalSaleEnabled ? 'Sale ON' : 'Sale OFF'}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 items-end">
+                    <label className="text-[10px] text-zinc-400 flex flex-col gap-1">
+                      % off everyone
+                      <input
+                        type="number"
+                        min="0"
+                        max="90"
+                        step="1"
+                        defaultValue={storeSettings.globalSalePercent || 0}
+                        key={`gsp-${storeSettings.globalSalePercent}-${storeSettings.globalSaleEnabled}`}
+                        id="global-sale-pct"
+                        className="w-24 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white"
+                      />
+                    </label>
+                    <label className="text-[10px] text-zinc-400 flex flex-col gap-1 flex-1 min-w-[140px]">
+                      Label
+                      <input
+                        type="text"
+                        defaultValue={storeSettings.globalSaleLabel || 'Sale'}
+                        key={`gsl-${storeSettings.globalSaleLabel}`}
+                        id="global-sale-label"
+                        className="bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="px-3 py-1.5 rounded-lg bg-white text-zinc-950 text-[11px] font-bold"
+                      onClick={() => {
+                        const pctEl = document.getElementById('global-sale-pct');
+                        const labEl = document.getElementById('global-sale-label');
+                        const pct = Math.min(90, Math.max(0, Number(pctEl?.value) || 0));
+                        const label = (labEl?.value || 'Sale').trim() || 'Sale';
+                        saveStoreSettings({
+                          globalSaleEnabled: true,
+                          globalSalePercent: pct,
+                          globalSaleLabel: label
+                        });
+                      }}
+                    >
+                      Save sale
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-zinc-500">
+                    Applies to every product price (after any per-product sale price). Cart and checkout use this total.
+                  </p>
+                </div>
                 <textarea
                   rows={2}
                   value={announcementDraft}
@@ -7419,14 +7493,19 @@ return (
                       <p className="text-[10px] text-zinc-500 uppercase tracking-wide">{p.category}</p>
                       <h3 className="text-sm font-bold text-white mt-1 group-hover:text-zinc-200 transition">{p.name}</h3>
                       <p className="text-zinc-100 font-semibold text-sm mt-2">
-                      {p.salePrice != null && Number(p.salePrice) > 0 && Number(p.salePrice) < Number(p.price) ? (
-                        <>
-                          <span className="text-zinc-500 line-through mr-2 text-xs">£{Number(p.price).toLocaleString('en-GB')}</span>
-                          <span className="text-orange-400">£{Number(p.salePrice).toLocaleString('en-GB')}</span>
-                        </>
-                      ) : (
-                        <>£{Number(p.price).toLocaleString('en-GB')}</>
-                      )}
+                      {(() => {
+                        const now = effectiveProductPrice(p);
+                        const was = Number(p.price) || 0;
+                        if (now < was - 0.001) {
+                          return (
+                            <>
+                              <span className="text-zinc-500 line-through mr-2 text-xs">£{was.toLocaleString('en-GB')}</span>
+                              <span className="text-orange-400">£{now.toLocaleString('en-GB')}</span>
+                            </>
+                          );
+                        }
+                        return <>£{was.toLocaleString('en-GB')}</>;
+                      })()}
                     </p>
                     </div>
                   </button>
