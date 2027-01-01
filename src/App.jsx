@@ -150,12 +150,16 @@ const normalizeProduct = (p) => {
   const types = Array.isArray(p.options?.types)
     ? p.options.types.map((g) => ({
         name: g?.name || 'Option',
+        required: !!g?.required,
         values: Array.isArray(g?.values)
           ? g.values.map((v) => ({
               label: String(v?.label != null ? v.label : v || ''),
+              kind: v?.kind === 'text' || v?.kind === 'image' ? v.kind : 'select',
               priceAdd: Number(v?.priceAdd) || 0,
               mediaIndex: Number.isFinite(Number(v?.mediaIndex)) ? Number(v.mediaIndex) : 0,
-              soldOut: !!v?.soldOut
+              soldOut: !!v?.soldOut,
+              textValue: v?.textValue || '',
+              imageUrl: v?.imageUrl || ''
             }))
           : []
       }))
@@ -292,6 +296,7 @@ export default function App() {
   const [editingProductId, setEditingProductId] = useState(null);
   const [prodName, setProdName] = useState('');
   const [prodPrice, setProdPrice] = useState('');
+  const [prodSalePrice, setProdSalePrice] = useState('');
   const [prodCategory, setProdCategory] = useState('Handhelds');
   const [productCategories, setProductCategories] = useState(['Handhelds', 'Hardware', 'Accessories', 'Other']);
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -1415,6 +1420,15 @@ const handlePreorder = async (product = null, opts = {}) => {
       if (db) {
         const productId = product?.id || opts.gameId || null;
         const productName = product?.name || product?.title || opts.gameTitle || 'General interest';
+
+        if (product && product.options?.types?.length) {
+          const miss = missingRequiredOptions(product, selectedTypeMap);
+          if (miss.length) {
+            showNotification('Please fill required options: ' + miss.join(', '), 'error');
+            setWaitlistSubmitting(false);
+            return;
+          }
+        }
 
         // ONE active pre-order per email per item (Firestore is source of truth).
         // If admin deletes the row (or it is removed in Firebase), they can pre-order again.
@@ -2729,6 +2743,13 @@ ${SUPPORT_EMAIL}`;
       showNotification(product.soldOut || av.mode === 'sold_out' ? 'Sold out' : 'This item is not available to buy yet.', 'error');
       return;
     }
+    if (selectedProduct && selectedProduct.id === product.id) {
+      const miss = missingRequiredOptions(product, selectedTypeMap);
+      if (miss.length) {
+        showNotification('Please fill required options: ' + miss.join(', '), 'error');
+        return;
+      }
+    }
     // Per-option sold out (colour / type variants)
     if (selectedProduct && selectedProduct.id === product.id) {
       const cols = selectedProduct.options?.colors || [];
@@ -2758,11 +2779,20 @@ ${SUPPORT_EMAIL}`;
     const color = colorLabel(selectedColor) || colorLabel(product.options?.colors?.[0]) || 'Standard';
     const typeMap = { ...selectedTypeMap };
     (product.options?.types || []).forEach((g) => {
-      if (!typeMap[g.name] && g.values?.[0]) typeMap[g.name] = { ...g.values[0], __type: g.name };
+      // Do not auto-pick required groups — user must choose / fill them
+      if (g.required) return;
+      if (!typeMap[g.name] && g.values?.[0] && g.values[0].kind !== 'text' && g.values[0].kind !== 'image') {
+        typeMap[g.name] = { ...g.values[0], __type: g.name };
+      }
     });
     const priceAdd = Object.values(typeMap).reduce((s, v) => s + (Number(v?.priceAdd) || 0), 0);
-    const unitPrice = (Number(product.price) || 0) + priceAdd;
-    const typeKey = Object.keys(typeMap).sort().map((k) => `${k}:${typeMap[k].label}`).join('|');
+    const unitPrice = effectiveProductPrice(product) + priceAdd;
+    const typeKey = Object.keys(typeMap).sort().map((k) => {
+      const v = typeMap[k];
+      if (v?.kind === 'text') return `${k}:text:${(v.textValue || '').slice(0, 40)}`;
+      if (v?.kind === 'image') return `${k}:img`;
+      return `${k}:${v?.label || ''}`;
+    }).join('|');
     const optionsLabel = formatOptionsLabel(typeMap, color);
     const customItem = {
       ...product,
@@ -4258,15 +4288,15 @@ Zortius Team`;
 
   // -------------------- ADMIN PRODUCT / DISCOUNT --------------------
   const parseTypeGroups = (text) => {
-    // Each LINE is its own type group:
-    // Type | option1, option2 | extra£1, extra£2 | image1, image2 | sold1, sold2
-    // sold column optional: 1 / yes / sold / soldout = sold out; 0 / no = available
-    // Example:
-    // Colour | Red, Black, Green | 0, 0, 0 | 1, 2, 3 | 0, 1, 0
-    // Size | 1.4, 2.4 | 0, 2 | 1, 2 | 0, 0
+    // Type | options | extra£ | image# | sold | required
+    // __text__ = customer text; __image__ = image URL; required 1 = must fill
     const soldFlag = (raw) => {
       const s = String(raw ?? '').trim().toLowerCase();
       return s === '1' || s === 'yes' || s === 'y' || s === 'sold' || s === 'soldout' || s === 'sold out' || s === 'true';
+    };
+    const reqFlag = (raw) => {
+      const s = String(raw ?? '').trim().toLowerCase();
+      return s === '1' || s === 'yes' || s === 'y' || s === 'required' || s === 'true';
     };
     return (text || '')
       .split('\n')
@@ -4280,15 +4310,29 @@ Zortius Team`;
         const prices = (cols[2] || '').split(',').map((x) => parseFloat(String(x).trim()) || 0);
         const images = (cols[3] || '').split(',').map((x) => parseInt(String(x).trim(), 10) || 1);
         const solds = (cols[4] || '').split(',').map((x) => x.trim());
+        const required = reqFlag(cols[5] || '0');
         if (!labels.length) return null;
         return {
           name,
-          values: labels.map((label, i) => ({
-            label,
-            priceAdd: prices[i] != null && Number.isFinite(prices[i]) ? prices[i] : (prices[0] || 0),
-            mediaIndex: Math.max(0, ((images[i] != null && Number.isFinite(images[i]) ? images[i] : (images[0] || 1)) - 1)),
-            soldOut: solds.length ? soldFlag(solds[i] != null && solds[i] !== '' ? solds[i] : '0') : false
-          }))
+          required,
+          values: labels.map((label, i) => {
+            const raw = label;
+            const kind =
+              raw === '__text__' || raw.toLowerCase() === 'text'
+                ? 'text'
+                : raw === '__image__' || raw.toLowerCase() === 'image'
+                  ? 'image'
+                  : 'select';
+            const display =
+              kind === 'text' ? 'Custom text' : kind === 'image' ? 'Image URL' : raw;
+            return {
+              label: display,
+              kind,
+              priceAdd: prices[i] != null && Number.isFinite(prices[i]) ? prices[i] : (prices[0] || 0),
+              mediaIndex: Math.max(0, ((images[i] != null && Number.isFinite(images[i]) ? images[i] : (images[0] || 1)) - 1)),
+              soldOut: solds.length ? soldFlag(solds[i] != null && solds[i] !== '' ? solds[i] : '0') : false
+            };
+          })
         };
       })
       .filter(Boolean);
@@ -4322,10 +4366,43 @@ Zortius Team`;
     const map = typeMap && typeof typeMap === 'object' ? typeMap : {};
     Object.keys(map).forEach((name) => {
       const v = map[name];
-      const lab = v && typeof v === 'object' ? (v.label || '') : String(v || '');
-      if (lab) parts.push(`${name}: ${lab}`);
+      if (!v) return;
+      if (typeof v !== 'object') {
+        parts.push(`${name}: ${v}`);
+        return;
+      }
+      if (v.kind === 'text' && (v.textValue || '').trim()) {
+        parts.push(`${name}: ${(v.textValue || '').trim()}`);
+      } else if (v.kind === 'image' && (v.imageUrl || '').trim()) {
+        parts.push(`${name}: image`);
+      } else if (v.label) {
+        parts.push(`${name}: ${v.label}`);
+      }
     });
     return parts.join(' · ');
+  };
+
+  const effectiveProductPrice = (p) => {
+    const base = Number(p?.price) || 0;
+    const sale = p?.salePrice != null && p.salePrice !== '' ? Number(p.salePrice) : null;
+    if (sale != null && Number.isFinite(sale) && sale > 0 && sale < base) return sale;
+    return base;
+  };
+
+  const missingRequiredOptions = (product, typeMap) => {
+    const groups = product?.options?.types || [];
+    const missing = [];
+    groups.forEach((g) => {
+      if (!g.required) return;
+      const sel = typeMap && typeMap[g.name];
+      if (!sel) {
+        missing.push(g.name);
+        return;
+      }
+      if (sel.kind === 'text' && !(sel.textValue || '').trim()) missing.push(g.name);
+      else if (sel.kind === 'image' && !(sel.imageUrl || '').trim()) missing.push(g.name);
+    });
+    return missing;
   };
 
 const colorIsSoldOut = (c, product = null) => {
@@ -4388,6 +4465,7 @@ const colorIsSoldOut = (c, product = null) => {
     const payload = {
       name: prodName,
       price: parseFloat(prodPrice),
+      salePrice: prodSalePrice !== '' && Number.isFinite(parseFloat(prodSalePrice)) ? parseFloat(prodSalePrice) : null,
       category: prodCategory,
       image: imageList[0] || prodImage || 'https://images.unsplash.com/photo-1587831990711-23ca6441447b?auto=format&fit=crop&w=800&q=80',
       images: imageList.length ? imageList : [prodImage || 'https://images.unsplash.com/photo-1587831990711-23ca6441447b?auto=format&fit=crop&w=800&q=80'],
@@ -4432,6 +4510,7 @@ const colorIsSoldOut = (c, product = null) => {
     setEditingProductId(null);
     setProdName('');
     setProdPrice('');
+    setProdSalePrice('');
     setProdImage('');
     setProdImages('');
     setProdVideo('');
@@ -5020,6 +5099,17 @@ return (
           </div>
         )}
       </header>
+      {!isStudiosHost && (
+        <div className="ny-top-banner relative overflow-hidden border-b border-emerald-500/20 bg-gradient-to-r from-emerald-950/80 via-zinc-950 to-orange-950/50 text-center py-2 px-3">
+          <span className="text-[11px] sm:text-xs font-bold text-emerald-300 tracking-wide">
+            2027 New Year · fireworks on the home page · limited sale prices in the shop
+          </span>
+          <button type="button" onClick={() => navigateTo('shop', '/shop')} className="ml-3 text-[11px] font-black text-orange-300 underline underline-offset-2">
+            Shop deals
+          </button>
+        </div>
+      )}
+
       {/* Live system status */}
       <div className="border-b border-zinc-900/80 bg-zinc-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
@@ -5691,6 +5781,7 @@ return (
               <form onSubmit={handleSaveProduct} className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <input type="text" placeholder="Product Name" required value={prodName} onChange={(e) => setProdName(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500 outline-none" />
                 <input type="number" step="0.01" placeholder="Price (£)" required value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white" />
+                <input type="number" step="0.01" min="0" placeholder="Sale price £ (optional)" value={prodSalePrice} onChange={(e) => setProdSalePrice(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white" />
                 <input type="number" min="0" placeholder="Stock (optional)" value={prodStock} onChange={(e) => setProdStock(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white" />
                 <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer col-span-full">
                   <input type="checkbox" checked={prodSoldOut} onChange={(e) => setProdSoldOut(e.target.checked)} className="rounded border-zinc-600" />
@@ -5867,7 +5958,7 @@ return (
                 <textarea
                   value={prodTypeRows}
                   onChange={(e) => setProdTypeRows(e.target.value)}
-                  placeholder={"Type | opts | £extra | image# | sold 0/1\nColour | Red, Black | 0, 0 | 1, 2 | 0, 1"}
+                  placeholder={"Type | opts | £extra | image# | sold | required\nColour | Red, Blue | 0, 0 | 1, 2 | 0, 0 | 1\nEngraving | __text__ | 0 | 1 | 0 | 0\nLogo | __image__ | 5 | 1 | 0 | 1"}
                   rows={5}
                   className="sm:col-span-2 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-white outline-none font-mono"
                 />
@@ -5897,6 +5988,7 @@ return (
                           setEditingProductId(p.id);
                           setProdName(p.name);
                           setProdPrice(p.price);
+                          setProdSalePrice(p.salePrice != null && p.salePrice !== '' ? String(p.salePrice) : '');
                           setProdCategory(p.category);
                           setProdImage(p.image || '');
                           setProdImages((p.images || (p.image ? [p.image] : [])).join('\n'));
@@ -7326,7 +7418,16 @@ return (
                     <div className="p-4">
                       <p className="text-[10px] text-zinc-500 uppercase tracking-wide">{p.category}</p>
                       <h3 className="text-sm font-bold text-white mt-1 group-hover:text-zinc-200 transition">{p.name}</h3>
-                      <p className="text-zinc-100 font-semibold text-sm mt-2">£{Number(p.price).toLocaleString('en-GB')}</p>
+                      <p className="text-zinc-100 font-semibold text-sm mt-2">
+                      {p.salePrice != null && Number(p.salePrice) > 0 && Number(p.salePrice) < Number(p.price) ? (
+                        <>
+                          <span className="text-zinc-500 line-through mr-2 text-xs">£{Number(p.price).toLocaleString('en-GB')}</span>
+                          <span className="text-orange-400">£{Number(p.salePrice).toLocaleString('en-GB')}</span>
+                        </>
+                      ) : (
+                        <>£{Number(p.price).toLocaleString('en-GB')}</>
+                      )}
+                    </p>
                     </div>
                   </button>
                 ))}
@@ -7735,10 +7836,52 @@ return (
                   {(selectedProduct.options?.types || []).map((group, gi) => (
                     <div key={gi} className="mb-4">
                       <span className="text-sm font-bold text-zinc-300 block mb-3">
-                        Choose {group.name || 'option'}
+                        {group.name || 'Option'}
+                        {group.required ? <span className="text-orange-400 font-semibold"> · required</span> : <span className="text-zinc-600 font-normal"> · optional</span>}
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {(group.values || []).map((v, idx) => {
+                          if (v.kind === 'text') {
+                            const cur = selectedTypeMap[group.name] || { ...v, __type: group.name, kind: 'text' };
+                            return (
+                              <div key={idx} className="w-full">
+                                <input
+                                  type="text"
+                                  value={cur.textValue || ''}
+                                  placeholder={`Enter ${group.name || 'text'}…`}
+                                  onChange={(e) => {
+                                    const packed = { ...v, kind: 'text', textValue: e.target.value, __type: group.name };
+                                    setSelectedTypeMap((m) => ({ ...m, [group.name]: packed }));
+                                    setSelectedTypeValue(packed);
+                                  }}
+                                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-emerald-500/50"
+                                />
+                                {v.priceAdd > 0 && <p className="text-[10px] text-zinc-500 mt-1">+£{v.priceAdd}</p>}
+                              </div>
+                            );
+                          }
+                          if (v.kind === 'image') {
+                            const cur = selectedTypeMap[group.name] || { ...v, __type: group.name, kind: 'image' };
+                            return (
+                              <div key={idx} className="w-full space-y-1">
+                                <input
+                                  type="url"
+                                  value={cur.imageUrl || ''}
+                                  placeholder="Paste image URL (https://…)"
+                                  onChange={(e) => {
+                                    const packed = { ...v, kind: 'image', imageUrl: e.target.value, __type: group.name };
+                                    setSelectedTypeMap((m) => ({ ...m, [group.name]: packed }));
+                                    setSelectedTypeValue(packed);
+                                  }}
+                                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-emerald-500/50"
+                                />
+                                {v.priceAdd > 0 && <p className="text-[10px] text-zinc-500">+£{v.priceAdd}</p>}
+                                {cur.imageUrl && String(cur.imageUrl).startsWith('http') && (
+                                  <img src={cur.imageUrl} alt="" className="h-16 w-16 object-cover rounded-lg border border-zinc-800" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                                )}
+                              </div>
+                            );
+                          }
                           const isOn = selectedTypeMap[group.name]?.label === v.label;
                           const sold = !!v.soldOut;
                           return (
@@ -7748,7 +7891,7 @@ return (
                               disabled={sold}
                               onClick={() => {
                                 if (sold) return;
-                                const packed = { ...v, __type: group.name };
+                                const packed = { ...v, kind: 'select', __type: group.name };
                                 setSelectedTypeMap((m) => ({ ...m, [group.name]: packed }));
                                 setSelectedTypeValue(packed);
                                 const mi = Number(v.mediaIndex);
@@ -7780,7 +7923,22 @@ return (
                     <div className="shrink-0">
                       <span className="text-xs text-zinc-500 block">Total price (GBP)</span>
                       <span className="text-3xl font-black text-white tracking-tight">
-                        £{(Number(selectedProduct.price) + Object.values(selectedTypeMap || {}).reduce((s, v) => s + (Number(v?.priceAdd) || 0), 0)).toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                        {(() => {
+                        const base = effectiveProductPrice(selectedProduct);
+                        const extras = Object.values(selectedTypeMap || {}).reduce((s, v) => s + (Number(v?.priceAdd) || 0), 0);
+                        const total = base + extras;
+                        const was = Number(selectedProduct.price) || 0;
+                        return (
+                          <>
+                            {selectedProduct.salePrice != null && Number(selectedProduct.salePrice) > 0 && Number(selectedProduct.salePrice) < was && (
+                              <span className="text-zinc-500 line-through text-lg mr-2">£{was.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                            )}
+                            <span className={selectedProduct.salePrice != null && Number(selectedProduct.salePrice) < was ? 'text-orange-400' : ''}>
+                              £{total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                            </span>
+                          </>
+                        );
+                      })()}
                       </span>
                     </div>
                     <div className="flex flex-col gap-2 w-full sm:w-auto sm:items-end">
